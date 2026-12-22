@@ -105,34 +105,11 @@ dialog .res{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px;mar
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 .b{color:var(--buy)}.say{font-size:18px;margin:0 0 18px;text-wrap:pretty}
 .ex{text-align:center;color:var(--mut);font-size:13px;margin:0 0 44px}
-.hero{display:flex;justify-content:center;align-items:center;gap:56px;margin-bottom:62px}
-.step{width:48px;height:48px;flex:none;border:0;border-radius:50%;background:none;color:var(--mut);padding:12px;position:relative;z-index:1}
-.step:hover{background:var(--panel);color:var(--ink)}.step[aria-disabled=true]{opacity:.3;cursor:default;background:none;color:var(--mut)}
-.disc{--d:290px;position:relative;width:var(--d);height:var(--d);flex:none;border-radius:50%;background:currentColor;display:grid;place-items:center;text-align:center;color:var(--mut)}
-.disc.up{color:var(--gain)}.disc.down{color:var(--loss)}
-.disc::before{content:"";position:absolute;inset:-30%;border-radius:50%;background:radial-gradient(closest-side,currentColor 58%,transparent);opacity:var(--glow,.2);z-index:-1;pointer-events:none}
-.hero{position:relative;z-index:0}
-#dtext strong,#dtext span,#dtext small{display:block;color:var(--on)}
-#dtext strong{font-size:calc(var(--d)*.205);line-height:1.05;font-weight:650;font-stretch:108%;letter-spacing:-.02em}
-#dtext span{font-size:18px;font-weight:600;margin-top:6px}#dtext small{font-size:15px}
-.mini{position:absolute;--m:calc(var(--d)*.4);width:var(--m);height:var(--m);left:calc(50% + var(--d)*.41 - var(--m)/2);top:calc(50% + var(--d)*.47 - var(--m)/2);border-radius:50%;background:var(--buy);color:var(--on);box-shadow:0 0 0 5px var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:13px;line-height:1.2;opacity:0;transform:scale(.8);visibility:hidden}
-.mini.show{opacity:1;transform:none;visibility:visible}
-.mini strong{font-size:20px;font-weight:650}.mini span{max-width:9ch}
-.sumline{text-align:center}.sumline p{margin:0}.sumline p:first-child{font-size:20px}
-.days{display:flex;justify-content:center;margin-top:18px}
-.days button{position:relative;width:34px;height:50px;border:0;background:none;padding:0;display:grid;place-items:center;border-radius:9px;color:var(--mut)}
-.days button:hover{background:var(--sunk)}
-.days i{display:block;border-radius:50%;background:currentColor}
-.days .up{color:var(--gain)}.days .down{color:var(--loss)}.days .up i{transform:translateY(-7px)}.days .down i{transform:translateY(5px)}
-.days [aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
-.days u{position:absolute;bottom:0;left:50%;width:14px;height:4px;margin-left:-7px;border-radius:2px;background:var(--buy)}
-.dayends{display:flex;justify-content:space-between;align-items:center;width:476px;max-width:100%;height:32px;margin:0 auto;color:var(--mut);font-size:13px}
+.dayends{display:flex;justify-content:space-between;align-items:center;height:32px;color:var(--mut);font-size:13px}
 .dates{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:12px;color:var(--mut)}.dates input{background:var(--sunk);border:1px solid var(--line);border-radius:9px;padding:7px 10px;margin-left:6px;color:var(--ink)}
-#grow{cursor:pointer}
-.key2{display:flex;gap:18px;margin:12px 0 0;font-size:13px;color:var(--mut)}.key2 i{display:inline-block;width:12px;height:12px;border-radius:3px;opacity:.45;margin-right:6px;vertical-align:-1px}
-.ctrl.one{grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line);margin-top:22px;padding-top:18px}.ctrl.one input{accent-color:var(--buy)}
+#grow{cursor:pointer;touch-action:pan-y}
+.key2{display:flex;gap:18px;margin:12px 0 0;font-size:13px;color:var(--mut)}.key2 i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .latest.bought{margin-top:12px;border-top:1px solid var(--line)}
-@media(prefers-reduced-motion:no-preference){.disc{transition:color .55s ease}.disc::before{transition:opacity .55s ease}.mini{transition:opacity .35s ease,transform .35s ease,visibility .35s}}
 @media(min-width:821px){.phone{display:none}}
 @media(max-width:820px){
 .app{display:block}
@@ -140,14 +117,17 @@ nav{position:fixed;inset:auto 0 0 0;height:auto;flex-direction:row;background:va
 .logo,nav .theme{display:none}
 nav button{min-width:44px;flex:1 1 auto;text-align:center;padding:11px 2px;font-size:13px}
 nav button[aria-current=page]{background:var(--sunk)}
-nav .log{position:absolute;right:16px;bottom:calc(100% + 14px);flex:none;min-width:72px;padding:12px 20px;font-size:15px;border-radius:24px;box-shadow:0 4px 14px #0005}
-main{padding:16px 16px 160px}
+nav .log{order:2;flex:none;margin:0 4px;min-width:56px;padding:11px 14px;font-size:14px;border-radius:12px}#nav button{order:3}#nav button:nth-child(-n+2){order:1}
+main{padding:16px 16px 110px}
 .two,.ctrl{grid-template-columns:minmax(0,1fr)}
-.filters{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;margin-bottom:20px}.filters>:nth-child(3){grid-column:1/-1}.filters>:nth-child(3) button{flex:1}.filters select{width:100%;text-overflow:ellipsis}
+.filters{display:block;margin-bottom:14px}.fbar{display:flex;align-items:center;gap:14px}
+.filters:not(.open,.on){float:right;margin:0 0 6px 14px}
+.ftoggle{display:block;padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--sunk);font-weight:550}.ftoggle::after{content:"";display:inline-block;width:7px;height:7px;margin-left:10px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}.open .ftoggle::after{transform:rotate(225deg)}.ftoggle.on{border-color:var(--gain)}
+#fbox{display:none}.open #fbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;margin-top:10px}#fbox>:nth-child(3){grid-column:1/-1}#fbox>:nth-child(3) button{flex:1}#fbox select{width:100%;text-overflow:ellipsis}
 .panel{padding:18px 16px}
 .accs-h:not(.raw){display:block;padding:0 0 10px}.accs-h:not(.raw)>span:not(:nth-child(2)){display:none}.accs-h:not(.raw)>span:nth-child(2){display:flex;justify-content:space-between}
 .accs-h.raw{padding:0 0 8px;gap:12px}
-#toast{bottom:142px}
+#toast{bottom:86px}
 button,select,.logrow input,.field input{min-height:44px}.link{padding:10px 0}.seg button{padding:6px 13px}
 .logrow input,.field input,.field select{font-size:16px}
 .ctrl input{height:44px;margin-top:4px}
@@ -156,28 +136,19 @@ button,select,.logrow input,.field input{min-height:44px}.link{padding:10px 0}.s
 .acc .run{grid-column:1/-1;grid-row:2;margin-top:6px}.acc .mob{display:block}
 .facts{grid-template-columns:1fr 1fr}.facts dd{font-size:21px}
 dialog{border-radius:0}
-.ex{margin-bottom:34px}.hero{gap:6px;margin-bottom:48px}.disc{--d:min(60vw,250px)}.mini{--m:94px;font-size:12px}.mini strong{font-size:17px}
-.days button{flex:1 1 0;width:auto;min-width:0;max-width:40px}
-.segs{width:100%}.rng{display:flex;width:100%}.rng button{flex:1 1 auto;padding:6px 4px;font-size:14px}
-.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dates input{display:block;width:100%;min-width:0;margin:4px 0 0;min-height:44px;font-size:16px}
+.ex{margin-bottom:34px}
+.rng{display:flex;width:100%}.rng button{flex:1 1 auto;padding:6px 4px;font-size:14px}
+.dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dates input{display:block;width:100%;min-width:0;margin:4px 0 0;min-height:44px;font-size:16px}
 .say{font-size:17px}
 }
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:in .2s ease-out}@keyframes in{from{transform:translateX(30px);opacity:0}}}
 /* additions to the approved mockup */
 .filters[hidden]{display:none!important}
 .link.in{padding:0;font-weight:400;font-size:13px}
-.hero{margin-top:18px}
 .adj{color:var(--mut)}
 .nw{white-space:nowrap}
 .run-none{color:var(--mut)}
 .acc.done{grid-template-columns:1fr 110px 110px}.acc.done:first-child{border-top:0}
-.disc.quiet{color:var(--sunk);box-shadow:inset 0 0 0 1px var(--line)}
-.quiet #dtext span,.quiet #dtext p{color:var(--ink)}.quiet #dtext small{color:var(--mut)}
-#dtext p{margin:0 auto;max-width:13em;font-size:18px;font-weight:600;text-wrap:balance}
-#dtext .link{color:var(--ink)}
-#dtext strong.long{font-size:calc(var(--d)*.165)}
-.days .empty i{background:none;box-shadow:inset 0 0 0 1.5px currentColor}
-.days .empty[aria-pressed=true] i{box-shadow:inset 0 0 0 1.5px currentColor,0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .which{display:block;max-width:100%;margin:0 0 16px;font-weight:650;font-size:18px}
 .use{display:flex;align-items:center;gap:8px 16px;margin-top:18px;flex-wrap:wrap}.use .note{margin:0;flex:1 1 260px}.use .add{padding:10px 14px}
 .odds{margin-top:26px;border-top:1px solid var(--line);padding-top:20px}
@@ -219,7 +190,7 @@ td .link{min-height:44px}
 summary{min-height:44px}
 }
 /* payouts and sizing */
-.key2{flex-wrap:wrap;row-gap:4px}.key2.solid i{opacity:1}
+.key2{flex-wrap:wrap;row-gap:4px}
 .acc.pay,.accs-h.pay{grid-template-columns:minmax(170px,1.3fr) minmax(150px,1fr) 84px 74px 96px}
 .panel>.accs-h+.acc{border-top:1px solid var(--line)}
 .built{border-top:1px solid var(--line);margin-top:22px;padding-top:20px}
@@ -236,8 +207,6 @@ summary{min-height:44px}
 .how td,.how th{text-align:left;padding-right:22px}.how td{white-space:normal;vertical-align:top}.how td:first-child,.how td:nth-child(2){white-space:nowrap}
 .how td small{display:block;color:var(--mut);font-size:13px}.how td:nth-child(2),.how td:nth-child(3){font-weight:650}.how td small{font-weight:400}
 @media(max-width:820px){.how td{padding:0}.how td:last-child{grid-column:1/-1}}
-.segs{display:flex;flex-wrap:wrap;gap:8px 10px}
-
 .q{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--mut);color:var(--mut);font-size:11px;font-weight:600;cursor:help;vertical-align:1px;margin-left:3px}
 .q:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 svg text.on2{fill:var(--ink);font-size:13px;opacity:.75}
@@ -247,11 +216,9 @@ svg text.on2{fill:var(--ink);font-size:13px;opacity:.75}
 .key3{display:flex;flex-wrap:wrap;gap:6px 22px;margin:2px 0 0;font-size:13px;color:var(--mut)}.key3>span{white-space:nowrap}.key3 b{color:var(--ink);font-weight:650;margin-right:4px}.key3 i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .built2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-top:10px}
 /* payouts chart legend */
-.key2 i.ln{height:3px;border-radius:2px;opacity:1;vertical-align:3px}
-.key2 i.band{opacity:1;background:color-mix(in srgb,var(--ink) 9%,transparent);border-top:1.5px dashed var(--mut);border-bottom:1.5px dashed var(--mut);border-radius:0}
-.key2 i.pd{width:11px;height:11px;border-radius:50%;opacity:1}
+.key2 i.ln{height:3px;border-radius:2px;vertical-align:3px}
+.key2 i.pd{width:11px;height:11px;border-radius:50%}
 #paid .pay{cursor:pointer}
-
 .tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0}
 .tier{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:10px;border-left:5px solid var(--ready);background:color-mix(in srgb,var(--ready) 13%,var(--panel))}
 .tier>span{font-size:14px;color:var(--mut)}
@@ -283,12 +250,9 @@ svg text.amt{font-size:12px}
 .fold{margin-top:34px}.fold>summary{padding:0 0 12px;font-weight:400;list-style:none}.fold>summary::-webkit-details-marker{display:none}
 .fold>summary h2{display:flex;align-items:center;gap:12px}.fold>summary h2::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.fold[open]>summary h2::after{transform:rotate(45deg)}
 .fold>summary .mut{display:block;margin-top:4px}.fold>summary b{color:var(--ink)}.fold>summary b.g{color:var(--gain)}
-/* daily: small until today is logged; the arrows catch taps above and below, as the circle's size moves them */
-.disc.compact{--d:170px;margin:0 60px}.hero:has(.compact){margin-bottom:28px}.step::after{content:"";position:absolute;inset:-50px 0}
 /* phone menu: four tabs and More */
 .morebtn,#more{display:none}
 @media(max-width:820px){
-.disc.compact{margin:0 calc((min(60vw,250px) - 170px)/2)}
 nav .large{display:none}.morebtn{display:block}nav .morebtn[aria-current]{background:var(--sunk);color:var(--ink);font-weight:650}
 #more:not([hidden]){display:flex;flex-direction:column;position:absolute;right:8px;bottom:calc(100% + 8px);min-width:150px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 14px #0005;z-index:2}
 #more .large{display:block;text-align:left;font-size:15px;padding:11px 14px}
@@ -333,3 +297,59 @@ table[aria-label="Results by firm"] :is(td[data-l=Bought],td[data-l=Payouts],td[
 .out nav,.out .tag{display:none}.out .app{display:block}
 #tools .link,.tag .link{margin-left:14px}.tag{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px}#tools{display:contents}
 .filepick{cursor:pointer;position:relative}.filepick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.filepick:focus-within{outline:3px solid var(--Lucid);outline-offset:2px}
+.last{color:var(--mut);margin-left:6px}
+@media(min-width:821px){.fbar{display:none}#fbox{display:contents}}
+/* winning days on an account row */
+.run.wins>span{display:flex;gap:6px;align-items:center;height:20px}.run.wins i{position:static;width:14px;height:14px;border-radius:50%;background:var(--sunk);box-shadow:inset 0 0 0 1.5px var(--mut)}.run.wins i.won{background:var(--gain);box-shadow:none}
+/* above the page: a payout to ask for, a new version. Below it: a backup that is due */
+.due{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;margin:16px 0 0;padding:12px 16px;border:0;border-radius:12px;background:var(--gainbg);text-align:left}.due b,.due small{display:block}.due b{font-size:17px}.due small{color:var(--mut);font-size:14px}.due .add{white-space:nowrap}.due+.due{margin-top:8px}
+#update:not([hidden]){display:block;width:100%;margin:0 0 16px;padding:11px 16px;border:1px solid var(--gain);border-radius:12px;background:var(--panel);font-weight:600}
+.nudge{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 16px;margin:34px 0 0;padding:8px 16px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+/* a phone shows where things stand; how to trade and what changed stay on a wide screen and in the account's panel */
+@media(max-width:820px){
+.wide-only,.accs-h:not(.raw),.acc .since,.acc .next:not(.act),.acc.pay>:nth-child(5),.acc.pay>:nth-child(2) small,.tier.ready:not(.nextstep) small,.tier.exp small{display:none!important}
+.accs-h+.acc{border-top:0!important;padding-top:0}
+}
+@media(max-width:820px){
+.acc.pay{grid-template-columns:1fr auto minmax(74px,auto);gap:0 16px;align-items:start}
+.acc.pay>:first-child{grid-column:1;grid-row:1/3}.acc.pay>:nth-child(4){grid-column:2;grid-row:1/3;text-align:right}.acc.pay>:nth-child(3){grid-column:3;grid-row:1}.acc.pay>:nth-child(3) small{display:none}
+.acc.pay>:nth-child(2){grid-column:3;grid-row:2;text-align:right;color:var(--mut);font-size:13px}.acc.pay>:nth-child(2) strong{font-weight:400}
+}
+/* Daily P&L: all time, and one bar per account */
+.pnls{margin-top:34px}.pnls .panel{padding-block:6px}
+.pnl{display:grid;grid-template-columns:minmax(96px,auto) 1fr 84px;gap:16px;align-items:center;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:600}.pnl:first-child{border-top:0}.pnl:hover .pbar{background:var(--sunk)}.pnl b{text-align:right}
+.pbar{position:relative;height:12px;border-radius:6px}.pbar::before{content:"";position:absolute;left:50%;top:-5px;bottom:-5px;width:1px;background:var(--line)}
+.pbar i{position:absolute;top:0;bottom:0;min-width:4px}.pbar .pos{left:50%;background:var(--gain);border-radius:0 6px 6px 0}.pbar .neg{right:50%;background:var(--loss);border-radius:6px 0 0 6px}
+.pnls .total{margin:0;font-size:34px;font-weight:650;line-height:1.15}#prun .panel{padding-block:20px}
+.luck{display:flex;flex-wrap:wrap;gap:0 14px;margin:12px 0 0;color:var(--mut);font-size:14px}.luck b{color:var(--ink)}.won{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.won .luck{margin:0}
+/* Plan: value by cash-out target */
+.aim{margin-top:14px}.aim rect{cursor:pointer}.aim circle{stroke-width:3}.aim .at{fill:var(--ink);stroke:var(--panel)}.aim .best{fill:var(--panel);stroke:var(--gain)}
+/* Daily: one quote on top, as on a trading platform */
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.qtop .seg button{min-width:72px}
+.qday{display:flex;align-items:center;gap:2px}.qday b{min-width:92px;text-align:center}
+.step{width:44px;height:44px;flex:none;border:0;border-radius:9px;background:none;color:var(--mut);padding:11px}
+.step:hover{background:var(--panel);color:var(--ink)}.step[aria-disabled=true]{opacity:.3;cursor:default;background:none;color:var(--mut)}
+.quote p{margin:0}.qname{color:var(--mut);font-weight:550}
+.quote .qbig{margin:4px 0 12px;font-size:clamp(42px,6vw,60px);line-height:1.05;font-weight:650;font-stretch:108%;letter-spacing:-.025em}
+.qbig i{font-style:normal;font-size:.46em;margin-right:.35em;vertical-align:.24em}
+.qsub{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}.qsub>.chip+.mut{margin-left:-8px}.qsub>span>.chip{margin-right:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:7px;font-weight:650;color:var(--mut);background:var(--sunk)}
+.chip i,.chip em{font-style:normal}.chip i{font-size:.72em}.chip em{padding-left:8px;border-left:1px solid color-mix(in srgb,currentColor 35%,transparent)}
+.chip.up{color:color-mix(in srgb,var(--gain) 78%,var(--ink));background:color-mix(in srgb,var(--gain) 12%,transparent)}.chip.down{color:color-mix(in srgb,var(--loss) 78%,var(--ink));background:color-mix(in srgb,var(--loss) 12%,transparent)}.chip.buy{color:color-mix(in srgb,var(--buy) 78%,var(--ink));background:color-mix(in srgb,var(--buy) 12%,transparent)}
+.days{display:flex;margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+.days button{position:relative;flex:0 1 56px;min-width:0;height:60px;border:0;background:none;padding:0;border-radius:7px;color:var(--mut)}
+.days button:hover,.days [aria-pressed=true]{background:var(--sunk)}
+.days button::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.days i{position:absolute;left:50%;width:12px;margin-left:-6px;top:calc(50% - 1px);background:currentColor;border-radius:2px}
+.days .empty i{opacity:.4}.days .up{color:var(--gain)}.days .up i{top:auto;bottom:50%}.days .down{color:var(--loss)}.days .down i{top:50%}
+.days u{position:absolute;bottom:2px;left:50%;width:12px;height:3px;margin-left:-6px;border-radius:2px;background:var(--buy)}
+/* Daily: EV over time */
+.evhead{align-items:center;row-gap:10px}.evbar{display:flex;gap:10px}
+.evsum p{margin:0}.evsum .total{margin-top:2px;font-size:34px;font-weight:650;line-height:1.15;letter-spacing:-.015em}
+.evparts{display:flex;flex-wrap:wrap;gap:2px 18px;padding-top:6px;color:var(--mut);font-size:14px}.evparts b:not([class]){color:var(--ink)}
+.plot{display:flex;flex-direction:column;justify-content:center;min-height:310px;margin:16px 0 14px;text-align:center}.plot p{margin:0}
+#drange button{min-width:52px}#drange svg{width:19px;margin:auto}#ddates{margin:14px 0 0}
+@media(max-width:820px){
+.evparts{gap:2px 12px;font-size:13px}.evbar{width:100%}.qtop{gap:4px}.qtop .seg button{min-width:62px}.evbar .seg{flex:1}.evbar .seg button{flex:1;padding:6px 8px}
+.plot{min-height:236px}#drange button{min-width:0}
+}

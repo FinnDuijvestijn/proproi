@@ -1,7 +1,7 @@
 // What the screen is showing: the ledger, the page and the filters. Page and filters live in the URL.
 
 import { createLedger, neededTables } from '../core/ledger.js';
-import { daily, localToday } from '../core/daily.js';
+import { daily, dayResults, localToday } from '../core/daily.js';
 import { history as evHistory } from '../core/history.js';
 import { openOutcomes } from '../core/outcomes.js';
 import { portfolio } from '../core/portfolio.js';
@@ -47,6 +47,8 @@ export const payouts = (f, to) => once('t' + to + key(f), () => payoutTimeline(a
 export const sizes = f => once('s' + key(f), () => sizing(app.L, f));
 export const pastEv = (f = {}) => once('h' + key(f), () => evHistory(app.L, { ...f, today: today() }));
 export const days = (f = {}) => once('d' + key(f), () => daily(app.L, { ...f, today: today() }));
+
+export const results = () => once('r', () => dayResults(app.L));
 
 // Plans that can be bought now. Older batches of the same type keep their own rules but aren't sold.
 export function plansForSale() {

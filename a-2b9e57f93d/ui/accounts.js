@@ -22,8 +22,8 @@ function nextStep(a) {
 
 function row(a) {
   const d = a.ev - a.ev_start, start = app.T.plan(a.plan).start;
-  return h`<button class="acc" data-act="account" data-arg="${a.id}"><span><strong>${dot(a.firm)}${app.name(a.label)}</strong><small>${a.firm} ${stage(a)}, ${usd(a.balance)}</small></span>${runway(a, start)}<span class="next"><small class="lab">Next step</small>${nextStep(a)}</span><span class="r"><strong>${a.unvalued ? '–' : odds(a.chance)}</strong><small class="mob">chance</small></span><span class="r">${
-    a.unvalued ? h`<strong>–</strong><small>not valued</small>` : h`<strong>${usd(a.ev)}</strong><small class="${Math.abs(d) < 1 ? '' : d > 0 ? 'g' : 'l'}">${Math.abs(d) < 1 ? 'same as at start' : sg(d) + ' since start'}</small>`}</span></button>`;
+  return h`<button class="acc" data-act="account" data-arg="${a.id}"><span><strong>${dot(a.firm)}${app.name(a.label)}</strong><small>${a.firm} ${stage(a)}, ${usd(a.balance)}</small></span>${runway(a, start)}<span class="next ${a.step.kind === 'withdraw' ? 'act' : ''}"><small class="lab">Next step</small>${nextStep(a)}</span><span class="r"><strong>${a.unvalued ? '–' : odds(a.chance)}</strong><small class="mob">chance</small></span><span class="r">${
+    a.unvalued ? h`<strong>–</strong><small>not valued</small>` : h`<strong>${usd(a.ev)}</strong><small class="since ${Math.abs(d) < 1 ? '' : d > 0 ? 'g' : 'l'}">${Math.abs(d) < 1 ? 'same as at start' : sg(d) + ' since start'}</small><small class="mob">worth now</small>`}</span></button>`;
 }
 const head = h`<div class="accs-h"><span>Account</span><span>Bust floor to target<span class="key"><i class="k-st"></i>start<i class="k-m"></i>now</span></span><span class="next">Best next step</span><span>Payout chance</span><span>Worth now</span></div>`;
 export const accountList = l => h`<div class="panel">${head}${l.map(row)}</div>`;

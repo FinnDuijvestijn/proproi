@@ -1,8 +1,9 @@
 // Signing in and out (online only), and the backup file: saving one, and loading one into an empty ledger.
 
-import { login } from '../store.js';
+import { load, login, save } from '../store.js';
 import { $, actions, h, put } from './html.js';
-import { app, today } from './state.js';
+import { nice, pl } from './format.js';
+import { app, show, today } from './state.js';
 import { Stop, commit, toast } from './commit.js';
 
 let after = () => {};             // what to do once signed in
@@ -28,7 +29,24 @@ export function askLogin(then) {
 }
 
 export function drawTools() {
-  put($('#tools'), h`${app.L ? h`<button class="link" data-act="backup">Download backup</button>` : ''}${login && app.L ? h`<button class="link" data-act="signOut">Sign out</button>` : ''}`);
+  put($('#tools'), h`${app.L ? h`<button class="link" data-act="backup">Download backup</button>${login && lastBackup() ? h`<span class="last">last ${nice(lastBackup())}</span>` : ''}` : ''}${login && app.L ? h`<button class="link" data-act="signOut">Sign out</button>` : ''}`);
+}
+
+// The online ledger has no backups outside Supabase, so its settings remember the last one saved, for every device.
+const REMIND = 30;                // days
+const lastBackup = () => app.L?.settings?.backup;
+export function backupNudge() {
+  const last = lastBackup(), age = last ? Math.round((Date.parse(today()) - Date.parse(last)) / 864e5) : null;
+  if (!login || (last && age <= REMIND)) return '';
+  return h`<p class="nudge"><span>${last ? `Your last backup is ${pl(age, 'day')} old.` : 'You have no backup of your online ledger yet.'}</span><button class="link" data-act="backup">Download backup</button></p>`;
+}
+async function remember() {
+  if (!login) return;
+  try {
+    const rows = await load();
+    await show((await save([{ op: 'settings', value: { ...rows.settings, backup: today() } }])).ledger);
+    app.redraw();
+  } catch (e) { if (e.kind === 'login') app.askLogin(); /* the file is saved; only its date isn't */ }
 }
 
 const VERSION = 1;
@@ -69,11 +87,12 @@ actions({
     const file = new File([text], name, { type: 'application/json' });
     // an iPhone app on the home screen can't download, but it can share to Files
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file] }); await remember(); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    await remember();
     toast(`Backup saved as ${name}.`);
   },
   async loadBackup(_, el) {

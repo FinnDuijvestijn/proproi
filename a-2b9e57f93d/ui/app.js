@@ -5,12 +5,13 @@ import { load, login, StoreError } from '../store.js';
 import { $, actions, h, put } from './html.js';
 import { CHOICES, PAGES, S, app, firms, fromHash, keepUrl, plansForSale, show, toHash, today, types } from './state.js';
 import { overview } from './overview.js';
-import { daily, dailyOut } from './daily.js';
+import { daily, dailyOut, dayView } from './daily.js';
 import { payouts, payoutsOut } from './payouts.js';
 import { accounts } from './accounts.js';
 import { results } from './results.js';
 import { plan, planOut } from './plan.js';
 import { askLogin, drawTools } from './login.js';
+import { keepUpdated } from './update.js';
 import './account.js';
 import './log.js';
 
@@ -18,13 +19,15 @@ const VIEW = { Overview: overview, Daily: daily, Payouts: payouts, Accounts: acc
 const AFTER = { Daily: dailyOut, Payouts: payoutsOut, Plan: planOut };
 const LARGE = ['Results', 'Plan'];       // behind More on a phone, where four tabs fit well
 const FOCUSABLE = 'button,select,input';
-let drawnOn = null;
+let drawnOn = null, unfolded = false;      // unfolded: the filters, on a phone
 
 const seg = (k, options, all, label) => h`<div class="seg" role="group" aria-label="${label}">${options.map(x => h`<button aria-pressed="${S[k] === x}" data-act="filter" data-arg="${k}:${x}">${x === 'All' ? all : x}</button>`)}</div>`;
 function filters() {
   if (S.page === 'Plan' || S.page === 'Daily' || !app.L.accounts.length) return '';
-  return h`${seg('firm', ['All', ...firms()], 'All firms', 'Firm')}<select aria-label="Account type" data-change="type"><option value="All">All types</option>${types().map(t => h`<option value="${t}" ${S.type === t ? h`selected` : ''}>${t}</option>`)}</select>${
-    S.page === 'Payouts' ? '' : S.page === 'Accounts' ? seg('stage', CHOICES.stage, 'All stages', 'Stage') : seg('per', CHOICES.per, 'All time', 'Period')}`;
+  // on a phone they fold behind one button, which says what is on
+  const on = [S.firm, S.type, S.page === 'Accounts' ? S.stage : S.page === 'Payouts' ? 'All' : S.per].filter(x => x !== 'All');
+  return h`<div class="fbar"><button class="ftoggle ${on.length ? 'on' : ''}" aria-expanded="${unfolded}" aria-controls="fbox" data-act="filters">${on.length ? on.join(', ') : 'Filter'}</button>${on.length ? h`<button class="link" data-act="clearFilters">Clear</button>` : ''}</div><div id="fbox">${seg('firm', ['All', ...firms()], 'All firms', 'Firm')}<select aria-label="Account type" data-change="type"><option value="All">All types</option>${types().map(t => h`<option value="${t}" ${S.type === t ? h`selected` : ''}>${t}</option>`)}</select>${
+    S.page === 'Payouts' ? '' : S.page === 'Accounts' ? seg('stage', CHOICES.stage, 'All stages', 'Stage') : seg('per', CHOICES.per, 'All time', 'Period')}</div>`;
 }
 
 const nothing = () => h`<h1>Nothing here yet</h1><p class="lead">Add the first account you bought and your numbers appear here.</p><button class="log" data-act="log">Log a purchase</button><p class="lead" style="margin-top:22px"><label class="link filepick">Load a backup<input type="file" accept=".json,application/json" data-change="loadBackup"></label></p>`;
@@ -41,6 +44,7 @@ function draw() {
   const f = filters();
   put($('#filters'), f);
   $('#filters').hidden = !f;
+  $('#filters').className = `filters${unfolded ? ' open' : ''}${$('.ftoggle.on') ? ' on' : ''}`;
   document.title = `${S.page} · PropROI`;
   const empty = !app.L.accounts.length && !app.L.expenses.length && S.page !== 'Plan';
   put($('#page'), empty ? nothing() : VIEW[S.page]());
@@ -59,6 +63,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#more').hidden)
 
 function go(page) {
   S.page = page;
+  unfolded = false;
   if (location.hash !== toHash()) history.pushState(null, '', toHash());
   draw();
   scrollTo(0, 0);
@@ -66,13 +71,15 @@ function go(page) {
 actions({
   go(p) { if (app.L) go(p); },
   more() { more($('#more').hidden); },
-  today() { S.day = null; go('Daily'); },
+  today() { S.day = null; dayView('EV'); go('Daily'); },
   filter(arg) {
     const i = arg.indexOf(':'), k = arg.slice(0, i);
     S[k] = arg.slice(i + 1);
     if (k === 'firm' && !types().includes(S.type)) S.type = 'All';
     keepUrl(); draw();
   },
+  filters() { unfolded = !unfolded; draw(); },
+  clearFilters() { Object.assign(S, { firm: 'All', type: 'All', per: 'All', stage: 'All' }); unfolded = false; keepUrl(); draw(); },
   type(_, el) { S.type = el.value; keepUrl(); draw(); },
   theme() {
     const r = document.documentElement, t = r.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -126,4 +133,5 @@ document.addEventListener('visibilitychange', async () => {
     draw();
   } catch (e) { if (e.kind === 'login') app.askLogin(); /* offline: keep showing what we have; saving will say so */ }
 });
+if (login) keepUpdated();
 start();

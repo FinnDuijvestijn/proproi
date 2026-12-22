@@ -32,7 +32,6 @@ export function addMonths(d, n) {
   const [y, m, day] = d.split('-').map(Number), end = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
   return new Date(Date.UTC(y, m - 1 + n, Math.min(day, end))).toISOString().slice(0, 10);
 }
-export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
 // Reads 1,250.50 and 1.250,50 and -300; three digits after one separator are thousands. NaN when unclear.
 export function num(s) {

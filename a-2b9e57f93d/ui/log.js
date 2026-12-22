@@ -5,6 +5,7 @@ import { addDays, exact, nice, num, pl, sg, usd } from './format.js';
 import { app, firms, freshValue, latestPlan, planName, plansForSale, today } from './state.js';
 import { startOfDay } from '../core/changes.js';
 import { defaultPrice, targetOf } from '../core/ledger.js';
+import { nextEvals, numbered } from '../core/numbering.js';
 import { indexOn } from '../core/replay.js';
 import { nextStep } from '../core/steps.js';
 import { isOpen, payoutLimits } from '../core/value.js';
@@ -116,21 +117,24 @@ const FORMS = {
     title: 'Add purchase', noun: 'purchase',
     body() {
       const p = latestPlan();
-      return h`${select('fPlan', 'Plan', plansForSale().map(q => [q.id, planName(q)]), p.id)}<div class="pair">${field('fN', 'Accounts', '1', { mode: 'numeric' })}${field('fPrice', 'Price each, $', defaultPrice(app.L, p.id).toFixed(2), { mode: 'decimal', hint: 'For a pack, the average' })}</div><label class="field" for="fNames">Account numbers, if you have them<textarea id="fNames" rows="2"></textarea><small>One per line. You can add them later.</small></label>`;
+      return h`${select('fPlan', 'Plan', plansForSale().map(q => [q.id, planName(q)]), p.id)}<div class="pair">${field('fN', 'Accounts', '1', { mode: 'numeric' })}${field('fPrice', 'Price each, $', defaultPrice(app.L, p.id).toFixed(2), { mode: 'decimal', hint: 'For a pack, the average' })}</div><label class="field" for="fNames">Account numbers, if you have them<textarea id="fNames" rows="2"></textarea><small id="fNamesHint"></small></label>`;
     },
     check() {
       const n = number('fN'), price = number('fPrice'), id = read('fPlan'), F = targetOf(app.T, app.L.settings, id), l = names();
       const a = bad('fN', Number.isInteger(n) && n > 0 && n <= 50, 'Enter a whole number from 1 to 50'), b = bad('fPrice', price >= 0, 'Enter a price');
       bad('fNames', !l.length || l.length === n, `Enter ${n} account numbers, or leave this empty`);
+      const auto = a && numbered(app.T.plan(id)) ? nextEvals(app.L, n) : [];
+      $('#fNamesHint').textContent = auto.length ? `One per line, or leave empty for ${auto[0]}${n > 1 ? ` to ${auto.at(-1)}` : ''}` : 'One per line. You can add them later.';
       const cost = n * price, back = n * freshValue(id, F), show = (x, f = usd) => (a && b ? f(x) : '–');
       return { facts: [['Cost', show(cost, exact)], ['Expected back', show(back)], ['Expected net', show(back - cost, sg), back >= cost ? 'g' : 'l']], note: `Average result, cashing out at ${usd(F)} profit.` };
     },
     ops(L) {
       const plan = app.T.plan(read('fPlan')), l = names(), taken = new Set(L.accounts.map(a => a.label)), twice = l.find((x, i) => taken.has(x) || l.indexOf(x) !== i);
       if (twice) throw new Stop(`There’s already an account called ${twice}.`);
+      const n = number('fN'), given = l.length ? l : numbered(plan) ? nextEvals(L, n) : [];
       let k = L.accounts.reduce((m, a) => Math.max(m, a.id), 0);
       const auto = () => { let s; do s = `${plan.firm} #${++k}`; while (taken.has(s)); return s; };
-      return Array.from({ length: number('fN') }, (_, i) => ({ op: 'insert', table: 'accounts', row: { label: l[i] ?? auto(), variant: plan.id, bought_on: date, price: cents(number('fPrice')) } }));
+      return Array.from({ length: n }, (_, i) => ({ op: 'insert', table: 'accounts', row: { label: given[i] ?? auto(), variant: plan.id, bought_on: date, price: cents(number('fPrice')) } }));
     },
     done: () => `Added ${pl(number('fN'), `${app.T.plan(read('fPlan')).firm} account`)}.`,
   },
@@ -226,7 +230,11 @@ actions({
   },
   payoutFor(i) {
     openLog(); form = 'payout'; body();
-    if ($('#fAcc')) { $('#fAcc').value = i; check(); $('#fAmt').focus(); }
+    if ($('#fAcc')) { $('#fAcc').value = i;
+      const a = account(i), l = payoutLimits(a.plan, stateOn(a, date));
+      if (l.available) $('#fAmt').value = l.available;         // the most it can pay now, ready to be changed
+      check(); $('#fAmt').select();
+    }
   },
   pickDate(_, el) { if (!phone()) try { el.showPicker(); } catch { /* typing the date still works */ } },
   logDate(_, el) {

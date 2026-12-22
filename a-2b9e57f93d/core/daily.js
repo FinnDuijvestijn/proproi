@@ -15,6 +15,42 @@ export const localToday = () => {
   return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 };
 
+// The phase an account traded in on a date: the one it woke up in, so the day it passes or busts counts as before.
+function stageOn(a, date) {
+  const day = a.states.find(s => s.date === date);
+  return (day?.corrected ?? a.states.findLast(s => s.date < date) ?? a.opening).phase === 'eval' ? 'eval' : 'funded';
+}
+
+// The results themselves: date -> { total, rows: [{ id, label, firm, stage, pnl }] }, best account first.
+export function dayResults(ledger) {
+  const on = new Map();
+  for (const a of ledger.accounts) for (const e of a.events) if (e.kind === 'pnl') {
+    if (!on.has(e.date)) on.set(e.date, { total: 0, rows: [] });
+    const d = on.get(e.date), row = d.rows.find(r => r.id === a.id);
+    d.total += e.amount;
+    if (row) row.pnl += e.amount; else d.rows.push({ id: a.id, label: a.label, firm: a.firm, stage: stageOn(a, e.date), pnl: e.amount });
+  }
+  for (const d of on.values()) d.rows.sort((x, y) => y.pnl - x.pnl);
+  return on;
+}
+
+// Those results added up over time, oldest first, for one stage or all: [{ date, pnl, total, luck }].
+// luck: without any edge the total stays between -luck and +luck 8 times in 10. It comes from the size of
+// your own days, so accounts copying the same trade count as the one bet they are.
+export function runningResults(results, stage = null) {
+  const out = [];
+  let total = 0, squares = 0;
+  for (const date of [...results.keys()].sort()) {
+    const rows = results.get(date).rows.filter(r => !stage || r.stage === stage);
+    if (!rows.length) continue;
+    const pnl = rows.reduce((s, r) => s + r.pnl, 0);
+    total += pnl;
+    squares += pnl * pnl;
+    out.push({ date, pnl, total, luck: 1.2816 * Math.sqrt(squares) });
+  }
+  return out;
+}
+
 const NONE = { ev: 0, unvalued: false };
 
 // One account's moves: date -> row.

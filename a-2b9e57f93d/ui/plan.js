@@ -1,12 +1,13 @@
 // What if I buy N more, and which plan?
 
-import { $, actions, dot, fact, h, help, put, table } from './html.js';
-import { odds, sg, usd } from './format.js';
+import { $, actions, dot, fact, fold, h, help, put, table } from './html.js';
+import { odds, pc, sg, usd } from './format.js';
 import { app, freshValue, latestPlan, planName, plansForSale, sameType } from './state.js';
 import { defaultPrice, targetOf } from '../core/ledger.js';
 import { buyOutcomes } from '../core/outcomes.js';
 import { stages } from '../core/steps.js';
-import { planBars } from './charts.js';
+import { targetValues } from '../core/sizing.js';
+import { planBars, targetCurve } from './charts.js';
 import { commit } from './commit.js';
 
 const P = { id: null, n: 10, F: null, price: null };
@@ -35,8 +36,16 @@ function howRow(p, s) {
 function howTo(p) {
   const sale = plansForSale(), bought = kind => app.L.accounts.filter(a => a.plan.kind === kind && !a.entered).reduce((m, a) => (!m || a.bought_on >= m.bought_on ? a : m), null);
   const list = ['eval', 'instant'].map(kind => (p.kind === kind ? p : sale.find(q => q.type === bought(kind)?.type && q.kind === kind) ?? sale.find(q => q.kind === kind)));
-  return h`<section class="how"><div class="head"><h2>How to trade each stage ${help('Trade size doesn’t change the odds. Stopping early in profit does: below the target, a green close pulls your loss floor up.')}</h2><span class="mut">${planName(list[0])}, at your saved targets</span></div>${
-    table('How to trade each stage', ['Stage', 'Stop for the day at', 'Lose at most', 'Then'], list.flatMap(q => stages(q, saved(q.id)).map(s => howRow(q, s))))}</section>`;
+  return fold('how', 'How to trade each stage', 'Where to stop, and what to risk', h`<div class="how">${
+    table('How to trade each stage', ['Stage', 'Stop for the day at', 'Lose at most', 'Then'], list.flatMap(q => stages(q, saved(q.id)).map(s => howRow(q, s))))}</div><p class="note">For ${planName(list[0])}, at your saved targets. Trade size doesn’t change the odds. Stopping early in profit does: below the target, a green close pulls your loss floor up.</p>`);
+}
+
+// What the chosen target costs against the one worth most.
+function targetSection(p, F, mine) {
+  const v = targetValues(app.T, p.id), at = v.curve.find(c => c.F === F), gap = Math.round(v.best.value - at.value);
+  const why = p.max_profit ? `Above that, more accounts reach the ${usd(p.max_profit)} live limit, which counts as $0 here.` : 'Being moved to live early isn’t in this number, because Lucid’s rule for it isn’t confirmed.';
+  const says = gap < 1 ? h`<b>${usd(F)}</b> is worth the most.` : h`<b>${usd(F)}</b> leaves <b class="l">${usd(gap)}</b> <span class="mut">(${odds(gap / v.best.value)})</span> on the table per funded account. At <b>${usd(v.best.F)}</b>, ${pc(v.best.reach)} get paid instead of ${pc(at.reach)}.`;
+  return h`<section><div class="head"><h2>Cash-out target ${help(`The average a new funded account pays you in total, with random trading. ${why}`)}</h2></div><div class="panel"><p class="say">${says}</p>${targetCurve(v, F, F === mine ? 'Your target' : usd(F))}</div></section>`;
 }
 
 export function planOut() {
@@ -49,11 +58,11 @@ export function planOut() {
   // other plans of this firm follow the slider; the other firm keeps its own target
   const list = plansForSale().map(q => ({ q, f: q.firm === p.firm && app.T.targets(q.id).includes(F) ? F : saved(q.id) }));
   put($('#po'), h`<section><div class="head"><h2>What could happen</h2><span class="mut">${p.kind === 'eval' ? 'Evals' : 'Accounts'} that reach the cash-out target, and your result</span></div><div class="panel">${planBars(a.successes, n)}
-  <dl class="facts odds">${fact('None pay', odds(a.zero), `${odds(b.zero)} if copied`)}${fact(h`If copied ${help('The bars are for accounts that each trade on their own. Copied means every account takes the same trades, so they all succeed or all fail.')}`, odds(b.win), 'chance you make money')}${fact('8 in 10 end between', h`<span class="nw">${sg(a.p10 - r.cost)}</span> and <span class="nw">${sg(a.p90 - r.cost)}</span>`, `${sg(b.p10 - r.cost)} and ${sg(b.p90 - r.cost)} if copied`)}</dl></div></section>
-  <section><div class="head"><h2>Compare plans ${help('Assumes random trades with no edge, so fees and skill aren’t in it. “Paid if reached” is the average of everything an account still pays once it gets there.')}</h2><span class="mut">At the price you last paid, or the list price</span></div>${table('Plans', ['Plan', 'Price', 'Cash out at', 'Pass eval', 'Reach cash-out', 'Paid if reached', 'Average back', 'Return'], list.map(({ q, f }) => {
+  <dl class="facts odds">${fact('None pay', odds(a.zero), `${odds(b.zero)} if copied`)}${fact(h`If copied ${help('The bars are for accounts that each trade on their own. Copied means every account takes the same trades, so they all succeed or all fail.')}`, odds(b.win), 'chance you make money')}</dl></div></section>${targetSection(p, F, mine)}
+  ${fold('plans', 'Compare plans', `All ${list.length} plans side by side`, h`${table('Plans', ['Plan', 'Price', 'Cash out at', 'Pass eval', 'Reach cash-out', 'Paid if reached', 'Average back', 'Return'], list.map(({ q, f }) => {
     const z = app.T.calc(q.id, f), cost = defaultPrice(app.L, q.id), back = freshValue(q.id, f), on = q.id === P.id;
     return { on, cells: [h`<button class="link" data-act="pick" data-arg="${q.id}" aria-pressed="${on}">${planName(q)}</button>`, usd(cost), usd(f), z.p_pass === undefined ? { v: 'No eval', cls: 'mut' } : pct(z.p_pass), pct(z.p_reach), usd(z.reward_net), usd(back), (back / cost).toFixed(1) + '×'] };
-  }))}</section>`);
+  }))}<p class="note">At the price you last paid, or the list price. “Paid if reached” is the average of everything an account still pays once it gets there.</p>`)}`);
 }
 const pct = x => (x * 100).toFixed(1) + '%';
 
@@ -64,6 +73,7 @@ actions({
     if (d > 0) el.stepUp(); else el.stepDown();
     P[k] = Number(el.value); planOut();
   },
+  aim(F) { P.F = Number(F); $('#s_F').value = F; planOut(); },
   pick(id, el) { choose(id ?? el.value); app.redraw(); },
   target() {
     const p = app.T.plan(P.id), F = P.F;

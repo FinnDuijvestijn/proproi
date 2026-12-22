@@ -8,6 +8,12 @@ import { isOpen } from './value.js';
 
 const mean = xs => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
+// What a fresh funded account is worth at every cash-out target, and the target worth most.
+export function targetValues(T, id) {
+  const curve = T.targets(id).map(F => { const c = T.calc(id, F); return { F, value: c.funded_value, reach: c.p_pay ?? c.p_reach }; });
+  return { curve, best: curve.reduce((m, c) => (c.value > m.value + 0.005 ? c : m)) };
+}
+
 // All time. Only finished funded accounts count for `you`. The curve is that of the newest funded account's plan.
 // Firms have their own curve, so without a firm filter it takes the one with the most paid, finished accounts.
 export function sizing(ledger, filters = {}) {
@@ -18,7 +24,7 @@ export function sizing(ledger, filters = {}) {
   const firm = [...new Set(funded.map(a => a.firm))].reduce((m, f) => (weight(f) > weight(m) ? f : m));
   funded = funded.filter(a => a.firm === firm);
   const newest = funded.reduce((m, a) => (a.bought_on > m.bought_on || (a.bought_on === m.bought_on && a.id > m.id) ? a : m)), { plan, F } = newest;
-  const curve = T.targets(plan.id).map(x => { const c = T.calc(plan.id, x); return { F: x, value: c.funded_value, reach: c.p_pay ?? c.p_reach }; });
+  const { curve, best } = targetValues(T, plan.id);
   const at = (x, k) => {
     const i = curve.findIndex(c => c.F >= x);
     if (i <= 0) return (i ? curve.at(-1) : curve[0])[k];
@@ -37,7 +43,7 @@ export function sizing(ledger, filters = {}) {
   for (const a of done) counts[a.payouts.length] = (counts[a.payouts.length] || 0) + 1;
   const real = done.length ? received / done.length : null;
   return {
-    plan: plan.id, curve, target: policy(F), best: policy(curve.reduce((m, c) => (c.value > m.value + 0.005 ? c : m)).F),
+    plan: plan.id, curve, target: policy(F), best: policy(best.F),
     you: {
       finished: done.length, open: funded.length - done.length, paid: payers.length, payouts: payouts.length, received, size,
       each: payers.length ? payouts.length / payers.length : null, payout: payouts.length ? received / payouts.length : null,
