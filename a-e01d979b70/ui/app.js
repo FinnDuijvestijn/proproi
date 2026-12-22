@@ -71,7 +71,7 @@ function go(page) {
 actions({
   go(p) { if (app.L) go(p); },
   more() { more($('#more').hidden); },
-  today() { S.day = null; dayView('Value'); go('Daily'); },
+  today() { S.day = null; dayView('EV'); go('Daily'); },
   filter(arg) {
     const i = arg.indexOf(':'), k = arg.slice(0, i);
     S[k] = arg.slice(i + 1);

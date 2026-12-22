@@ -1,4 +1,5 @@
-// When the open accounts pay, and how much: every account is played forward day by day, thousands of times.
+// When the accounts with a buffer pay, and how much: each is played forward day by day, thousands of times.
+// Accounts still building have a value but no timeline, so they are only counted.
 // One random trade per account per trading day, each account on its own. Same ledger and day: same answer.
 
 import { matches } from './ledger.js';
@@ -64,7 +65,10 @@ function advisor(T, plan, F) {
 
 // Plays one account `runs` times. Payouts as parallel lists (run, trading day from the start, dollars after the split),
 // and how many runs ended in a bust before the next payout.
-export function play(T, id, F, from, seed, runs = RUNS) {
+// easy: the simple way to empty a buffered account, with flips only. Likelier payouts than the tables' choice, but worth less.
+//   Lucid: take the payouts the buffer covers now ($4,000: 2,000, 1,000 and 500), then stop. No flip for one more.
+//   Alpha: the last payout before live is everything above the amount that must stay, once there is enough.
+export function play(T, id, F, from, seed, runs = RUNS, easy = false) {
   const plan = T.plan(id), advise = advisor(T, plan, F), instant = plan.kind === 'instant';
   const dll = plan.dll_on ? plan.dll : Infinity, first = from.phase === 'funded' ? from.payouts_taken : 0;
   const out = { run: [], day: [], net: [], busted: 0 };
@@ -72,17 +76,32 @@ export function play(T, id, F, from, seed, runs = RUNS) {
   // true while an account that reached its target still takes the payouts that gave it
   const cashing = !instant && isBuffered(plan, F, start) && !start.payouts_taken;
 
+  // Lucid: payouts taken once the buffer is used up. One that is nearly there (3 in 4 to flip up to it) still counts.
+  let covered = first;
+  if (easy && !instant) for (let x = { ...start }; covered < plan.max_payouts; covered++) {
+    const least = plan.start + plan.min_payout / plan.payout_pct, l = payoutLimits(plan, x);
+    if (!l.amount && (x.balance - plan.lock) / (least - plan.lock) < 0.75) break;
+    x = { ...x, balance: l.amount ? x.balance - l.amount : least - plan.min_payout, payouts_taken: x.payouts_taken + 1 };
+  }
+
   for (let run = 0; run < runs; run++) {
     const s = { ...start }, next = random(Math.imul(seed + 1, 7919) + (run >> 1) * 104729), mirror = run & 1;
     let ladder = cashing, hold = false, alive = true;     // hold: waiting for winning days to take a payout the tables chose
 
+    // Take what can be taken; with too little in it, flip on.
+    const milk = () => {
+      const { amount } = payoutLimits(plan, s);
+      return amount ? { pay: amount } : { risk: Math.min(plan.grind, s.balance - s.floor), tp: plan.grind };
+    };
     // What to do now: { pay } or { risk, tp }, or null when there is nothing left.
     const step = () => {
       if (instant) {                             // stops at the live limit: what comes after is unknown and counts as 0
         if (s.payouts_taken >= plan.max_payouts || s.balance - plan.start + s.withdrawn > plan.max_profit - 1) return null;
+        if (easy && s.payouts_taken === plan.max_payouts - 1) return milk();
         const v = advise(s);
         return v.pay ? { pay: v.pay } : v;
       }
+      if (easy) return s.payouts_taken < covered ? milk() : null;
       if (s.phase === 'funded') {
         if (s.payouts_taken >= plan.max_payouts) return null;
         if (!s.payouts_taken && s.balance - plan.start >= F - EPS) ladder = true;
@@ -134,7 +153,7 @@ export function play(T, id, F, from, seed, runs = RUNS) {
     if (todo?.pay && s.win_days >= plan.win_days) { cash(todo.pay, 0); todo = alive ? step() : null; }
     for (let day = 0; todo && alive && day < LONGEST; day++) {
       const u = mirror ? 1 - next() : next();
-      if (todo.pay) {                            // Lucid collecting winning days: a coin flip a day
+      if (todo.pay) {                            // collecting winning days: a coin flip a day
         const risk = Math.min(plan.grind, s.balance - s.floor);
         trade(risk, plan.grind, u < risk / (risk + plan.grind));
       } else trade(todo.risk, todo.tp, u < todo.risk / (todo.risk + todo.tp));
@@ -153,11 +172,13 @@ function plays(ledger, today) {
   if (old?.today === today) return old;
   const open = isTradingDay(today), at = calendar(today), list = [];
   for (const a of ledger.accounts) {
-    const s = a.error ? null : a.states.at(-1), v = s && isOpen(s) ? a.value(s) : null;
-    if (!v) continue;
-    const row = { id: a.id, a, s, ev: v.ev, unvalued: v.unvalued, live: !!v.live, buffered: isBuffered(a.plan, a.F, s) };
+    const s = a.error ? null : a.states.at(-1);
+    if (!s || !isOpen(s)) continue;
+    const v = a.value(s);
+    if (v.live || !isBuffered(a.plan, a.F, s)) { list.push({ id: a.id, a, out: v.live ? 'live' : 'building' }); continue; }
+    const row = { id: a.id, a, s, ev: v.ev, unvalued: v.unvalued };
     // today still counts when it is a trading day without a result yet
-    if (!v.unvalued) Object.assign(row, { wait: open && a.events.some(e => e.kind === 'pnl' && e.date === today) ? 1 : 0, sim: play(ledger.T, a.plan.id, a.F, s, a.id) });
+    if (!v.unvalued) Object.assign(row, { wait: open && a.events.some(e => e.kind === 'pnl' && e.date === today) ? 1 : 0, sim: play(ledger.T, a.plan.id, a.F, s, a.id, RUNS, true) });
     list.push(row);
   }
   const all = { today, at, list };
@@ -167,40 +188,41 @@ function plays(ledger, today) {
 
 const share = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
 
-function nextPayout({ id, a, s, ev, live, buffered, sim, wait }, at) {
-  const day = [], net = [];
-  let last = -1;
-  sim.run.forEach((r, i) => { if (r !== last) { last = r; day.push(sim.day[i]); net.push(sim.net[i]); } });
-  const order = Int32Array.from(day).sort(), on = q => (order.length ? at(share(order, q) + wait) : null);
-  return {
-    id, label: a.label, firm: a.firm, phase: s.phase, buffered, live, ev, win_days: s.win_days, win_days_needed: a.plan.win_days,
-    chance: day.length / RUNS, busted: sim.busted / RUNS, amount: net.length ? net.reduce((x, y) => x + y, 0) / net.length : 0,
-    date: on(0.5), from: on(0.1), to: on(0.9), long_run: sim.net.reduce((x, y) => x + y, 0) / RUNS,
-  };
+// An account's coming payouts, each with its own date, amount and chance: the first one always, later ones while
+// they are more likely than not. Past that the buffer is used up and it has to be built again. nth: 1 is the first ever.
+function nextPayouts({ id, a, s, ev, sim, wait }, at) {
+  const list = [];
+  let last = -1, k = 0;
+  sim.run.forEach((r, i) => {
+    k = r === last ? k + 1 : 0;
+    last = r;
+    const p = (list[k] ??= { day: [], net: [] });
+    p.day.push(sim.day[i]); p.net.push(sim.net[i]);
+  });
+  return list.filter((p, i) => !i || p.day.length > RUNS / 2).map(({ day, net }, i) => {
+    const order = Int32Array.from(day).sort(), on = q => at(share(order, q) + wait);
+    return {
+      id, label: a.label, firm: a.firm, phase: s.phase, ev, later: i > 0, nth: s.payouts_taken + i + 1, last: s.payouts_taken + i + 1 === a.plan.max_payouts, win_days: i ? 0 : s.win_days, win_days_needed: a.plan.win_days,
+      chance: day.length / RUNS, amount: net.reduce((x, y) => x + y, 0) / net.length, date: on(0.5), from: on(0.1), to: on(0.9),
+    };
+  });
 }
 
 // Expected payouts up to and including `to`, added up per trading day. filters: { firm, type }.
-// low to high is where 8 in 10 runs land; left is the value still in the accounts on the last day.
+// Left out: building, open accounts without a buffer, and live, those at Alpha's live limit; left: the value still in the accounts on the last day.
 export function payoutTimeline(ledger, { today, to, ...filters }) {
-  const { at, list } = plays(ledger, today), mine = list.filter(x => matches(filters, x.a)), known = mine.filter(x => x.sim);
+  const { at, list } = plays(ledger, today), all = list.filter(x => matches(filters, x.a)), mine = all.filter(x => !x.out), count = why => all.filter(x => x.out === why).length, known = mine.filter(x => x.sim);
   const dates = isTradingDay(today) ? [] : [today], skip = dates.length;
   for (let i = 0; at(i) <= to; i++) dates.push(at(i));
   const events = dates.map(() => []);
-  for (const { sim, wait, buffered } of known) sim.net.forEach((net, i) => events[sim.day[i] + wait + skip]?.push([sim.run[i], net, buffered]));
-  const run = new Float64Array(RUNS), total = [], safe = [], low = [], high = [];
-  let sum = 0, sure = 0;
-  for (const day of events) {
-    for (const [r, net, buffered] of day) { run[r] += net; sum += net; if (buffered) sure += net; }
-    const sorted = day.length || !low.length ? run.slice().sort() : null;
-    total.push(sum / RUNS);
-    safe.push(sure / RUNS);
-    low.push(sorted ? share(sorted, 0.1) : low.at(-1));
-    high.push(sorted ? share(sorted, 0.9) : high.at(-1));
-  }
+  for (const { sim, wait } of known) sim.net.forEach((net, i) => events[sim.day[i] + wait + skip]?.push(net));
+  const total = [];
+  let sum = 0;
+  for (const day of events) total.push((sum += day.reduce((x, y) => x + y, 0)) / RUNS);
   const ev = known.reduce((x, r) => x + r.ev, 0), expected = total.at(-1) ?? 0;
   return {
-    accounts: known.length, unvalued: mine.length - known.length, dates, total, buffered: safe, low, high,
-    expected, from_buffered: safe.at(-1) ?? 0, p10: low.at(-1) ?? 0, p90: high.at(-1) ?? 0, open_ev: ev, left: Math.max(0, ev - expected),
-    next: known.map(x => (x.next ??= nextPayout(x, at))).sort((x, y) => ((x.date ?? '9') < (y.date ?? '9') ? -1 : x.date === y.date ? y.chance - x.chance : 1)),
+    accounts: known.length, building: count('building'), live: count('live'), unvalued: mine.length - known.length, dates, total,
+    expected, open_ev: ev, left: Math.max(0, ev - expected),
+    next: known.flatMap(x => (x.next ??= nextPayouts(x, at))).sort((x, y) => (x.date < y.date ? -1 : x.date === y.date ? y.chance - x.chance : 1)),
   };
 }

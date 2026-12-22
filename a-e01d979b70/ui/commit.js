@@ -1,6 +1,7 @@
 // Saving: read the newest ledger, try the change in the browser, save it, say what it did, offer Undo.
 
-import { newErrors, applyOps, summary } from '../core/changes.js';
+import { newErrors, applyOps, summary, undoOps } from '../core/changes.js';
+import { newNames } from '../core/numbering.js';
 import * as store from '../store.js';
 import { $, actions, h, put } from './html.js';
 import { nice, usd } from './format.js';
@@ -29,10 +30,13 @@ export function reason({ message, event, bought_on }) {
   return `it can’t follow ${on} (${message})`;
 }
 
-function outcome(s) {
+function outcome(s, renamed = { passed: [], back: [] }) {
   const names = (l, w) => (l.length ? ` ${l.length > 4 ? `${l.length} accounts` : l.map(app.name).join(', ')} ${w}.` : '');
+  const { back } = renamed, now = renamed.passed.map(r => r.to), passed = s.passed.filter(l => !now.includes(l));
+  const numbered = names(renamed.passed.map(r => r.from), `passed, now ${now.length > 4 ? `${now[0]} to ${now.at(-1)}` : now.join(', ')}`);
+  const again = names(back.map(r => r.from), `${back.length > 1 ? 'are evals' : 'is an eval'} again${back.length > 4 ? '' : `, now ${back.map(r => app.name(r.to)).join(', ')}`}`);
   const d = Math.round(s.ev_change);
-  return `${names(s.passed, 'passed')}${names(s.busted, 'busted')}${names(s.closed, 'closed')}${names(s.reopened, s.reopened.length > 1 ? 'are open again' : 'is open again')} Expected profit ${d ? `${d > 0 ? 'up' : 'down'} ${usd(Math.abs(d))} to` : 'stays at'} ${usd(s.ev)}.`;
+  return `${again}${numbered}${names(passed, 'passed')}${names(s.busted, 'busted')}${names(s.closed, 'closed')}${names(s.reopened, s.reopened.length > 1 ? 'are open again' : 'is open again')} Expected profit ${d ? `${d > 0 ? 'up' : 'down'} ${usd(Math.abs(d))} to` : 'stays at'} ${usd(s.ev)}.`;
 }
 
 // build(ledger) returns the ops for the newest ledger, so a second screen can't cause double entries.
@@ -45,18 +49,19 @@ export async function commit(build, { done, message, problem = toast }) {
   try {
     const rows = await store.load(), before = await ledgerFrom(rows), ops = build(before);
     if (!ops.length) { problem('Nothing has changed, so there is nothing to save.'); return false; }
-    const wrong = newErrors(before, await ledgerFrom(applyOps(rows, ops)));
+    const after = await ledgerFrom(applyOps(rows, ops)), wrong = newErrors(before, after);
     if (wrong.length) {
       problem(`Nothing was saved. ${wrong.map(w => `${app.name(w.label)}: ${reason(w)}.`).join(' ')}`);
       return false;
     }
-    const saved = await store.save(ops);
-    undo = saved.undo;
+    const named = newNames(before, after);         // in the same batch, so one Undo takes both back
+    const saved = await store.save([...ops, ...named.ops]);
+    undo = { ops: saved.undo, settings: saved.ledger.settings };
     await show(saved.ledger);
     const s = summary(before, app.L);
     if ($('#dlg').open) $('#dlg').close();
     app.redraw();
-    toast(message ?? (done(s) + outcome(s)).trim(), true);
+    toast(message ?? (done(s) + outcome(s, named)).trim(), true);
     return true;
   } catch (e) {
     problem(e instanceof Stop ? e.message : explain(e));
@@ -81,7 +86,7 @@ actions({
     if (!undo || busy) return;
     busy = true;
     try {
-      const before = app.L, saved = await store.save(undo);
+      const rows = await store.load(), before = await ledgerFrom(rows), saved = await store.save(undoOps(undo.ops, undo.settings, rows.settings));
       undo = null;
       await show(saved.ledger);
       app.redraw();

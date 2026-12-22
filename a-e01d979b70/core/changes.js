@@ -26,6 +26,25 @@ export function applyOps(rows, ops) {
   return out;
 }
 
+const plain = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+// `now` with only the parts that went from `old` to `saved` put back as they were.
+function putBack(now, old, saved) {
+  const out = { ...now };
+  for (const k of new Set([...Object.keys(old), ...Object.keys(saved)])) {
+    if (JSON.stringify(old[k]) === JSON.stringify(saved[k])) continue;
+    if (plain(old[k]) && plain(saved[k]) && plain(now[k])) out[k] = putBack(now[k], old[k], saved[k]);
+    else if (k in old) out[k] = old[k];
+    else delete out[k];
+  }
+  return out;
+}
+// The ops that undo a batch. A settings op holds all settings, and others may have changed since on another device:
+// saved are the settings as the batch left them, now as they are today.
+export function undoOps(undo, saved, now) {
+  const old = undo.filter(o => o.op === 'settings').at(-1);      // undo runs backwards, so the last one is the oldest
+  return old ? [...undo.filter(o => o.op !== 'settings'), { op: 'settings', value: putBack(now, old.value, saved) }] : undo;
+}
+
 // Accounts whose history no longer adds up because of the change.
 export function newErrors(before, after) {
   const had = new Set(before.accounts.filter(a => a.error).map(a => a.id));

@@ -137,64 +137,87 @@ export function months(rows) {
   })}<line x1="0" x2="${W}" y1="165" y2="165" stroke="var(--line)"/></svg>`;
 }
 
-// ---------------------------------------------------------------- growth
+// ---------------------------------------------------------------- EV over time
 let GROW = null;
-// L: history days in the range (core/history.js), `from`: the day before it (null: the range starts at the first day).
-// Both lines start at $0: Buying only is buying at random-trading value after price and expenses, Actual is expected profit.
-// The area between them is trading. `logged`: the first logged day, marked when it is inside the range.
-export function growth(L, picked, from, logged) {
-  const e0 = from ? from.expected : 0, a0 = from ? from.actual : 0, n = L.length;
-  const B = [0, ...L.map(d => d.expected - e0)], tot = [0, ...L.map(d => d.actual - a0)], T = tot.map((v, i) => v - B[i]);
-  const W = full(), H = phone() ? 270 : 330, R = 92, G = 48, pts = [...B, ...tot, ...B.slice(0, -1).map((v, i) => v + T[i + 1])];
-  let lo = Math.min(...pts), hi = Math.max(...pts);
-  if (hi - lo < 100) hi = lo + 100;
-  const st = [50, 100, 250, 500, 1000, 2000, 5000, 10000].find(q => (hi - lo) / q <= 5) || 20000;
-  const x = i => G + i / n * (W - R - G), y = v => 18 + (hi - v) / (hi - lo) * (H - 62), p = (i, v) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
-  const ticks = [];
-  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) ticks.push(v);
-  let up = '', dn = '', bl = 'M' + p(0, 0), tl = 'M' + p(0, 0);
-  for (let i = 1; i <= n; i++) {          // trading moves during the day, a purchase then lifts both lines together
-    const c = B[i - 1], u = T[i - 1], w = T[i];
-    const area = (i0, a, i1, z) => { const m = `M${p(i0, c)}L${p(i0, c + a)}L${p(i1, c + z)}L${p(i1, c)}Z`; if (a + z > 0) up += m; else if (a + z < 0) dn += m; };
-    if (u * w < 0) { const k = i - 1 + u / (u - w); area(i - 1, u, k, 0); area(k, 0, i, w); } else area(i - 1, u, i, w);
-    tl += `L${p(i, c + w)}V${y(tot[i]).toFixed(1)}`;
-    bl += `H${x(i).toFixed(1)}V${y(B[i]).toFixed(1)}`;
+// The line: 0, then each day's total since the range started. L: history days in the range, each with that day's own
+// trading (core/daily.js); `from`: the day before it (null: the range starts at the first day).
+export function evLine(L, from, trading) {
+  const base = from ? from.actual : 0;
+  let sum = 0;
+  return [0, ...L.map(d => (trading ? sum += d.trading : d.actual - base))];
+}
+// What the whole change is made of, in whole dollars that add up. Trading counts from the first logged day; what fits
+// nowhere else (the assumed path before that day, adjustments after it) is `rest`, under `name`.
+export function evParts(L, from, first) {
+  let trading = 0, buying = 0, expenses = 0, before = 0, later = 0, was = from ? from.actual : 0;
+  for (const d of L) {
+    const on = first && d.date >= first, t = on ? d.trading : 0, r = d.actual - was - d.buying + d.expenses - t;
+    trading += t; buying += d.buying; expenses += d.expenses; was = d.actual;
+    if (on) later += r; else before += r;
   }
-  let e1 = y(tot[n]), e2 = y(B[n]);
-  if (Math.abs(e1 - e2) < 36) { const k = e1 <= e2 ? -18 : 18, m = Math.min(H - 66, Math.max(32, (e1 + e2) / 2)); e1 = m + k; e2 = m - k; }
-  const end = (v, yy, name, c) => h`<text class="s" style="${c}" x="${W - R + 9}" y="${yy}">${sg(v)}</text><text style="${c}" x="${W - R + 9}" y="${yy + 15}">${name}</text>`;
-  const k = L.findIndex(d => d.date === picked) + 1, last = L.at(-1).date, m = logged ? L.findIndex(d => d.date === logged) : -1;
-  GROW = { L, B, T, tot, W, R, G, n, x };
-  const short = v => (v ? (v < 0 ? '−' : '+') + '$' + (Math.abs(v) < 1000 ? Math.abs(v) : Math.abs(v) / 1000 + 'k') : '$0');
-  return h`<svg id="grow" viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected profit change ${sg(tot[n])}, from buying only ${sg(B[n])}, trading ${sg(T[n])}"><rect width="${W}" height="${H}" fill="transparent"/>${
-    ticks.map(v => h`<line x1="${G}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? 'line' : 'mut'})"/>`)}${
-    m > 0 ? h`<line x1="${x(m)}" x2="${x(m)}" y1="14" y2="${H - 24}" stroke="var(--mut)" stroke-width="1"/><text class="halo" x="${x(m) - 5}" y="12" text-anchor="end">Logging started</text>` : ''}<path d="${up}" fill="var(--gain)" fill-opacity=".24"/><path d="${dn}" fill="var(--loss)" fill-opacity=".24"/><path d="${bl}" fill="none" stroke="var(--buy)" stroke-width="2.5" stroke-linejoin="round"/><path d="${tl}" fill="none" stroke="var(--ink)" stroke-width="${phone() ? 2.25 : 3}" stroke-linejoin="round"/>${
-    ticks.map(v => h`<text x="0" y="${y(v) + 4.5}">${short(v)}</text>`)}<circle cx="${x(n)}" cy="${y(B[n])}" r="4.5" fill="var(--buy)" stroke="var(--panel)" stroke-width="2"/>${k ? h`<circle cx="${x(k)}" cy="${y(tot[k])}" r="6" fill="var(--ink)" stroke="var(--panel)" stroke-width="3"/>` : ''}${
-    end(tot[n], e1, 'Actual', '')}${end(B[n], e2, 'Buying only', 'fill:var(--buy)')}${n > 1 ? h`<text x="${x(1)}" y="${H - 4}" text-anchor="${n > 8 ? 'middle' : 'start'}">${nice(L[0].date)}</text>` : ''}<text x="${W - R}" y="${H - 4}" text-anchor="end">${last === today() ? 'Today' : nice(last)}</text><line id="gcross" y1="8" y2="${H - 24}" stroke="var(--ink)" visibility="hidden"/></svg><p class="key2"><span><i style="background:var(--gain)"></i>trading adds</span><span><i style="background:var(--loss)"></i>trading loses</span></p>`;
+  [trading, buying, expenses] = [trading, buying, expenses].map(Math.round);
+  const total = Math.round(evLine(L, from, false).at(-1)), a = Math.abs(before) >= 0.5, z = Math.abs(later) >= 0.5;
+  if (!a && !z) return { total, trading, buying: total - trading + expenses, expenses, rest: 0, name: '' };
+  return { total, trading, buying, expenses, rest: total - trading - buying + expenses, name: a && z ? 'Other' : a ? 'Before logging' : 'Adjusted' };
+}
+
+// One line from $0. Trading: green above zero and red below it. With buying: one neutral line.
+export function evChart(L, v, trading, picked) {
+  const n = L.length, W = full(), H = phone() ? 236 : 310, side = q => (q >= 0.5 ? 1 : q <= -0.5 ? -1 : 0);
+  let lo = Math.min(...v), hi = Math.max(...v);
+  const few = trading && n < 10;       // a few days don't fill the chart: $0 stays in the middle, and each day gets a dot
+  if (few) { hi = Math.max(250, hi, -lo); lo = -hi; }
+  const pad = Math.max((hi - lo) * 0.05, (100 - hi + lo) / 2);
+  const flat = hi === lo;
+  if (hi > 0 || flat) hi += pad;
+  if (lo < 0 || flat) lo -= pad;
+  const st = [50, 100, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000].find(q => Math.floor(hi / q) + Math.floor(-lo / q) < (phone() ? 4 : 5)) || 100000, ticks = [];
+  for (let q = Math.ceil(lo / st) * st; q <= hi; q += st) ticks.push(q || 0);
+  const short = q => (q ? (q < 0 ? '−' : '+') + '$' + (Math.abs(q) < 1000 ? Math.abs(q) : Math.abs(q) / 1000 + 'k') : '$0');
+  const R = Math.max(...ticks.map(q => short(q).length)) * 7.5 + 12;       // the price axis, on the right
+  const x = i => i / n * (W - R), y = q => 8 + (hi - q) / (hi - lo) * (H - 40), p = (i, q) => `${x(i).toFixed(1)} ${y(q).toFixed(1)}`;
+  const line = { 1: '', 0: '', '-1': '' };
+  let was = null;
+  const add = (s, i, a, j, b) => { line[s] += `${s === was ? '' : `M${p(i, a)}`}L${p(j, b)}`; was = s; };
+  for (let i = 1; i <= n; i++) {
+    const a = v[i - 1], b = v[i], s = side(a), z = side(b);
+    if (s * z < 0) { const k = i - 1 + a / (a - b); add(s, i - 1, a, k, 0); add(z, k, 0, i, b); } else add(s || z, i - 1, a, i, b);
+  }
+  const all = v.map((q, i) => p(i, q)).join('L'), y0 = y(0), ink = q => (trading ? ['var(--loss)', 'var(--mut)', 'var(--gain)'][side(q) + 1] : 'var(--ink)');
+  const stop = (o, q, a) => h`<stop offset="${o}" stop-color="${ink(q)}" stop-opacity="${a}"/>`, mid = ((y0 - 8) / (H - 40)).toFixed(4), deep = trading ? 0.3 : 0.12;
+  const stroke = (path, c) => (path ? h`<path d="${path}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : '');
+  const k = L.findIndex(d => d.date === picked) + 1, name = i => (L[i - 1].date === today() ? 'Today' : nice(L[i - 1].date));
+  const every = Math.max(1, Math.round(n / 5)), dates = [];              // a phone shows the first and last date only
+  if (!phone()) for (let i = 1 + every; x(n) - x(i) > 100; i += every) if (x(i) - x(1) > 90) dates.push(i);
+  GROW = { L, v, W, R, n, x, y, ink };
+  return h`<svg id="grow" viewBox="0 0 ${W} ${H}" role="img" aria-label="${trading ? 'EV from trading' : 'EV with buying'} ${sg(v[n])}, ${nice(L[0].date)} to ${name(n)}"><defs><linearGradient id="evfill" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="8" y2="${H - 32}">${stop(0, 1, deep)}${stop(mid, 1, 0.04)}${stop(mid, -1, 0.04)}${stop(1, -1, deep)}</linearGradient></defs><rect width="${W}" height="${H}" fill="transparent"/>${
+    ticks.map(q => h`<line x1="0" x2="${W - R}" y1="${y(q)}" y2="${y(q)}" stroke="var(--${q ? 'line' : 'mut'})"/><text x="${W}" y="${y(q) + 4.5}" text-anchor="end">${short(q)}</text>`)}<path d="M${p(0, 0)}L${all}L${p(n, 0)}Z" fill="url(#evfill)"/>${
+    trading ? h`${stroke(line[0], ink(0))}${stroke(line[1], ink(1))}${stroke(line[-1], ink(-1))}` : stroke(`M${all}`, ink(0))}${few ? L.slice(1).map((_, i) => h`<circle cx="${x(i + 1)}" cy="${y(v[i + 1])}" r="3.5" fill="${ink(v[i + 1])}"/>`) : ''}<circle cx="${x(n)}" cy="${y(v[n])}" r="5" fill="${ink(v[n])}" stroke="var(--panel)" stroke-width="2"/>${
+    k && k < n ? h`<circle cx="${x(k)}" cy="${y(v[k])}" r="6" fill="var(--panel)" stroke="${ink(v[k])}" stroke-width="3"/>` : ''}${
+    n > 1 ? h`<text x="${x(1)}" y="${H - 4}" text-anchor="${x(1) > 26 ? 'middle' : 'start'}">${name(1)}</text>` : ''}${dates.map(i => h`<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${name(i)}</text>`)}<text x="${W - R}" y="${H - 4}" text-anchor="end">${name(n)}</text><line id="gcross" y1="8" y2="${H - 32}" stroke="var(--mut)" visibility="hidden"/><circle id="gdot" r="5" stroke="var(--panel)" stroke-width="2" visibility="hidden"/></svg>`;
 }
 const growAt = e => {
   const b = $('#grow').getBoundingClientRect(), g = GROW;
-  return Math.max(0, Math.min(g.n, Math.round(((e.clientX - b.left) / b.width * g.W - g.G) / (g.W - g.R - g.G) * g.n)));
+  return Math.max(1, Math.min(g.n, Math.round((e.clientX - b.left) / b.width * g.W / (g.W - g.R) * g.n)));
 };
-// The day under the pointer on the growth chart, or null.
-export const dayAt = e => (GROW && e.target.closest?.('#grow') ? GROW.L[Math.max(1, growAt(e)) - 1].date : null);
+// The day under the pointer on the EV chart, or null.
+export const dayAt = e => (GROW && e.target.closest?.('#grow') ? GROW.L[growAt(e) - 1].date : null);
 
-// Results added up day by day, from $0. The band is where luck alone usually keeps it.
+// Results added up day by day, from $0.
 export function runningChart(L) {
-  const n = L.length, tot = [0, ...L.map(d => d.total)], luck = [0, ...L.map(d => d.luck)], W = Math.min(full(), 592), H = phone() ? 230 : 260, R = 30;
-  const top = Math.max(100, ...luck, ...tot.map(Math.abs)) * 1.08, x = i => i / n * (W - R), y = v => (H - 24) / 2 * (1 - v / top), p = (i, v) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+  const n = L.length, tot = [0, ...L.map(d => d.total)], W = full(), H = phone() ? 230 : 260, R = 30;
+  const top = Math.max(100, ...tot.map(Math.abs)) * 1.08, x = i => i / n * (W - R), y = v => (H - 24) / 2 * (1 - v / top), p = (i, v) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
   const all = [...tot.keys()], line = `M${all.map(i => p(i, tot[i])).join('L')}`, side = tot[n] < 0 ? 'loss' : 'gain', w = (W - R) / n;
-  return h`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total P&L ${sg(tot[n])} over ${pl(n, 'day')}"><path d="M${all.map(i => p(i, luck[i])).join('L')}L${all.toReversed().map(i => p(i, -luck[i])).join('L')}Z" fill="var(--mut)" fill-opacity=".13"/><line x1="0" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mut)"/><path d="${line}" fill="none" stroke="var(--${side})" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(n)}" cy="${y(tot[n])}" r="5.5" fill="var(--${side})" stroke="var(--panel)" stroke-width="2"/><text x="${W - R + 11}" y="${y(0) + 5}">$0</text><text x="0" y="${H - 4}">${nice(L[0].date)}</text>${n > 1 ? h`<text x="${W - R}" y="${H - 4}" text-anchor="end">${L[n - 1].date === today() ? 'Today' : nice(L[n - 1].date)}</text>` : ''}${
-    L.map((d, i) => h`<rect x="${x(i) + (i ? w / 2 : 0)}" y="0" width="${i && i < n - 1 ? w : w * 1.5}" height="${H - 24}" fill="transparent" ${tip(`${nice(d.date)}\nDay ${sg(d.pnl)}\nTotal ${sg(d.total)}`)}/>`)}</svg><p class="key2 solid"><span><i style="background:var(--mut);opacity:.35"></i>luck alone ${help('With no edge at all, your total would stay inside this band 8 times in 10. Above it for a long time is a sign of a real edge, not proof. If you trade one idea on several accounts, it counts as one bet.')}</span></p>`;
+  return h`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total P&L ${sg(tot[n])} over ${pl(n, 'day')}"><line x1="0" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mut)"/><path d="${line}" fill="none" stroke="var(--${side})" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(n)}" cy="${y(tot[n])}" r="5.5" fill="var(--${side})" stroke="var(--panel)" stroke-width="2"/><text x="${W - R + 11}" y="${y(0) + 5}">$0</text><text x="0" y="${H - 4}">${nice(L[0].date)}</text>${n > 1 ? h`<text x="${W - R}" y="${H - 4}" text-anchor="end">${L[n - 1].date === today() ? 'Today' : nice(L[n - 1].date)}</text>` : ''}${
+    L.map((d, i) => h`<rect x="${x(i) + (i ? w / 2 : 0)}" y="0" width="${i && i < n - 1 ? w : w * 1.5}" height="${H - 24}" fill="transparent" ${tip(`${nice(d.date)}\nDay ${sg(d.pnl)}\nTotal ${sg(d.total)}`)}/>`)}</svg>`;
 }
 
 // ---------------------------------------------------------------- payouts
 let PAID = null;
-// t: a payout timeline. Accounts past their buffer solid, the rest lighter on top, where 8 in 10 runs land (dashed edges),
-// and a dot at each account's most likely payout date inside the span.
+// t: a payout timeline: expected payouts added up, with a dot at the likely date of each coming payout inside the span.
 export function payoutCurve(t, to) {
   const W = full(), H = phone() ? 260 : 320, R = 84, n = t.dates.length, a = Date.parse(today()), z = Math.max(Date.parse(to), a + 864e5);
-  const max = Math.max(...t.high, ...t.total, 100) * 1.06, X = d => (Date.parse(d) - a) / (z - a) * (W - R), x = i => X(t.dates[i]), y = v => H - 24 - v / max * (H - 40);
+  const max = Math.max(...t.total, 100) * 1.12, X = d => (Date.parse(d) - a) / (z - a) * (W - R), x = i => X(t.dates[i]), y = v => H - 24 - v / max * (H - 40);
   const st = [50, 100, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000].find(s => max / s <= 4) || 50000, ticks = [];
   for (let v = 0; v < max; v += st) ticks.push(v);
   PAID = { t, W, R, x, n };
@@ -207,31 +230,23 @@ export function payoutCurve(t, to) {
     return P;
   };
   const line = s => (n ? smooth(pts(s)) : `M0 ${y(0)}H${W - R}`);
-  const between = (up, down) => (n ? `${smooth(pts(up))}${smooth(pts(down).reverse()).replace(/^M/, 'L')}Z` : '');
-  const none = all.map(() => 0), mid = new Date((a + z) / 2).toISOString().slice(0, 10), e = Math.max(20, y(t.expected));
-  // Right-hand labels: expected always; good case and bad case at the band's edges, each only if it clears the others.
-  const side = [], lab = (yy, v, name, cls = '') => h`<text class="${cls}" x="${W - R + 9}" y="${yy}">${usd(near(v))}</text><text x="${W - R + 9}" y="${yy + 15}">${name}</text>`;
-  if (n) {
-    const g = Math.max(14, y(t.p90) + 4), b = Math.min(y(t.p10) + 4, H - 20);
-    if (t.p90 - t.expected >= 1 && g <= e - 32) side.push(lab(g, t.p90, 'good case'));
-    if (t.expected - t.p10 >= 1 && b >= e + 32) side.push(lab(b, t.p10, 'bad case'));
-  }
+  const mid = new Date((a + z) / 2).toISOString().slice(0, 10), e = Math.max(20, y(t.expected));
+  const lab = (yy, v, name, cls = '') => h`<text class="${cls}" x="${W - R + 9}" y="${yy}">${usd(near(v))}</text><text x="${W - R + 9}" y="${yy + 15}">${name}</text>`;
   // One dot per date, on the expected line; accounts paying the same day stack upwards and share one tooltip.
   const groups = new Map();
   for (const q of t.next) if (q.date && q.date <= to && q.date >= today()) groups.set(q.date, [...(groups.get(q.date) || []), q]);
   const at = d => { let i = 0; while (i < n - 1 && t.dates[i + 1] <= d) i++; return n ? t.total[i] : 0; };
   const dots = [...groups].map(([d, qs]) => {
-    const cx = X(d), cy = y(at(d)), say = qs.map(q => `${app.name(q.label)}, ${q.firm}\n${niceW(q.date)}\n${usd(near(q.amount, 10))} if it pays\n${odds(q.chance)} chance`).join('\n\n');
+    const cx = X(d), cy = y(at(d)), say = qs.map(q => `${app.name(q.label)}, ${q.firm} ${q.last ? 'last payout' : `payout ${q.nth}`}\n${niceW(q.date)}\n${usd(near(q.amount, 10))} if it pays\n${odds(q.chance)} chance`).join('\n\n');
     return h`<g class="pay" ${tip(say)}><circle cx="${cx}" cy="${cy - Math.min(qs.length - 1, 2) * 3.5}" r="15" fill="transparent"/>${
       qs.slice(0, 3).map((q, k) => h`<circle cx="${cx}" cy="${cy - k * 7}" r="5.5" fill="var(--${q.firm})" stroke="var(--panel)" stroke-width="2.5"/>`)}</g>`;
   });
   const firms = [...new Set([...groups.values()].flat().map(q => q.firm))];
-  const out = h`<svg id="paid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected payouts add up to ${usd(near(t.expected))} by ${soon(to)}, ${usd(near(t.from_buffered))} of it from accounts ready to pay. 8 in 10 outcomes land between ${usd(near(t.p10))} and ${usd(near(t.p90))}."><rect width="${W}" height="${H}" fill="transparent"/>${
-    ticks.map(v => h`<line x1="0" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`)}<path d="${between(t.total, t.buffered)}" fill="var(--gainbg)"/><path d="${between(t.buffered, none)}" fill="var(--ready)"/><path d="${between(t.high, t.low)}" fill="var(--ink)" fill-opacity=".07"/>${
-    n ? h`<path d="${line(t.high)}" fill="none" stroke="var(--mut)" stroke-width="1.25" stroke-dasharray="4 3"/><path d="${line(t.low)}" fill="none" stroke="var(--mut)" stroke-width="1.25" stroke-dasharray="4 3"/>` : ''}<path d="${line(t.total)}" fill="none" stroke="var(--gain)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${W - R}" cy="${y(n ? t.total.at(-1) : 0)}" r="4.5" fill="var(--gain)" stroke="var(--panel)" stroke-width="2"/>${
-    ticks.slice(1).map(v => h`<text class="halo" x="0" y="${y(v) - 4}">${usd(v)}</text>`)}${lab(e, t.expected, 'expected', 's')}${side}<text x="0" y="${H - 4}">Today</text><text x="${(W - R) / 2}" y="${H - 4}" text-anchor="middle">${soon(mid)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${soon(to)}</text><line id="pcross" y1="8" y2="${H - 24}" stroke="var(--ink)" visibility="hidden"/>${dots}</svg>`;
-  return h`${out}<p class="key2 solid">${t.from_buffered >= 1 ? h`<span><i style="background:var(--ready)"></i>ready to pay</span>` : ''}${t.expected - t.from_buffered >= 1 ? h`<span><i style="background:var(--gainbg)"></i>still building</span>` : ''}<span><i class="ln" style="background:var(--gain)"></i>expected ${help('The average over thousands of simulated futures, so it rises smoothly; each dot is one account’s most likely payout date.')}</span>${
-    firms.length ? h`<span><i class="pd" style="background:${firms.length > 1 ? 'linear-gradient(90deg,var(--Lucid) 50%,var(--Alpha) 50%)' : `var(--${firms[0]})`}"></i>likely payout date</span>` : ''}<span><i class="band"></i>likely range ${help(`8 times in 10 your payouts by ${soon(to)} land between ${usd(near(t.p10))} and ${usd(near(t.p90))}; 1 in 10 lower, 1 in 10 higher.`)}</span></p>`;
+  const out = h`<svg id="paid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected payouts add up to ${usd(near(t.expected))} by ${soon(to)}"><rect width="${W}" height="${H}" fill="transparent"/>${
+    ticks.map(v => h`<line x1="0" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`)}<path d="${n ? `${line(t.total)}L${W - R} ${y(0)}L0 ${y(0)}Z` : ''}" fill="var(--ready)"/><path d="${line(t.total)}" fill="none" stroke="var(--gain)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${W - R}" cy="${y(n ? t.total.at(-1) : 0)}" r="4.5" fill="var(--gain)" stroke="var(--panel)" stroke-width="2"/>${
+    ticks.slice(1).map(v => h`<text class="halo" x="0" y="${y(v) - 4}">${usd(v)}</text>`)}${lab(e, t.expected, 'expected', 's')}<text x="0" y="${H - 4}">Today</text><text x="${(W - R) / 2}" y="${H - 4}" text-anchor="middle">${soon(mid)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${soon(to)}</text><line id="pcross" y1="8" y2="${H - 24}" stroke="var(--ink)" visibility="hidden"/>${dots}</svg>`;
+  return h`${out}<p class="key2"><span><i class="ln" style="background:var(--gain)"></i>expected ${help('The average over thousands of simulated futures, so it rises smoothly; each dot is the likely date of one payout.')}</span>${
+    firms.length ? h`<span><i class="pd" style="background:${firms.length > 1 ? 'linear-gradient(90deg,var(--Lucid) 50%,var(--Alpha) 50%)' : `var(--${firms[0]})`}"></i>likely payout date</span>` : ''}</p>`;
 }
 
 // The ? texts for the two parts of open value: accounts past their buffer, and the ones still building to it.
@@ -281,7 +296,7 @@ export function targetCurve({ curve, best }, F, name) {
 export function payoutSpread({ you, target }) {
   const n = Math.max(you.counts.length, target.counts.length), W = half(), bw = W / n, b = Math.min(26, bw / 2 - 3);
   const mine = k => you.counts[k] || 0, exp = k => (target.counts[k] || 0) * you.finished, mx = Math.max(1, ...Array.from({ length: n }, (_, k) => Math.max(mine(k), exp(k)))), y = v => v / mx * 130;
-  return h`<p style="margin:0 0 4px"><b>Payouts per funded account</b></p><p class="key2 solid" style="margin:0 0 14px"><span><i style="background:var(--ink)"></i>you</span><span><i style="background:var(--gainbg)"></i>expected at ${usd(target.F)}</span></p><svg viewBox="0 0 ${W} 190" role="img" aria-label="${Array.from({ length: n }, (_, k) => `${k} payouts: you ${mine(k)}, expected ${exp(k).toFixed(1)}`).join('; ')}">${Array.from({ length: n }, (_, k) => {
+  return h`<p style="margin:0 0 4px"><b>Payouts per funded account</b></p><p class="key2" style="margin:0 0 14px"><span><i style="background:var(--ink)"></i>you</span><span><i style="background:var(--gainbg)"></i>expected at ${usd(target.F)}</span></p><svg viewBox="0 0 ${W} 190" role="img" aria-label="${Array.from({ length: n }, (_, k) => `${k} payouts: you ${mine(k)}, expected ${exp(k).toFixed(1)}`).join('; ')}">${Array.from({ length: n }, (_, k) => {
     const c = k * bw + bw / 2;
     return h`<g ${tip(`${pl(k, 'payout')}\nYou: ${pl(mine(k), 'account')}\nExpected: ${exp(k).toFixed(1)}`)}><rect x="${k * bw}" y="0" width="${bw}" height="190" fill="transparent"/><rect x="${c - b - 1}" y="${152 - y(mine(k))}" width="${b}" height="${y(mine(k))}" rx="3" fill="var(--ink)"/><rect x="${c + 1}" y="${152 - y(exp(k))}" width="${b}" height="${y(exp(k))}" rx="3" fill="var(--gainbg)"/>${
       mine(k) ? h`<text class="s" text-anchor="middle" x="${c - b / 2 - 1}" y="${146 - y(mine(k))}">${mine(k)}</text>` : ''}${exp(k) >= 0.05 ? h`<text text-anchor="middle" x="${c + b / 2 + 1}" y="${146 - y(exp(k))}">${exp(k).toFixed(1)}</text>` : ''}<text text-anchor="middle" x="${c}" y="171">${k}</text></g>`;
@@ -314,18 +329,19 @@ const hover = e => {
     s = `${nice(c.L[i].date)}\nPaid out ${usd(c.rc[i])}\nSpent ${usd(c.sp[i])}\nAhead ${sg(c.rc[i] - c.sp[i])}`;
     move($('#cross'), true, i / c.n * (c.W - c.R));
   } else move($('#cross'), false);
-  const grow = GROW && e.target.closest?.('#grow');
+  const grow = GROW && e.target.closest?.('#grow'), gd = $('#gdot');
   if (grow) {
-    const g = GROW, i = growAt(e), d = g.L[Math.max(0, i - 1)];
-    s = `${i ? `${niceW(d.date)} ${d.date.slice(0, 4)}` : 'Start of range'}\nExpected profit ${usd(i ? d.actual : g.L[0].actual - g.tot[1])}\nActual ${sg(g.tot[i])}\nBuying only ${sg(g.B[i])}\nTrading ${sg(g.T[i])}`;
+    const g = GROW, i = growAt(e), d = g.L[i - 1], year = d.date.slice(0, 4);
+    s = `${niceW(d.date)}${year === today().slice(0, 4) ? '' : ` ${year}`}\nDay ${sg(g.v[i] - g.v[i - 1])}\nTotal ${sg(g.v[i])}`;
     move($('#gcross'), true, g.x(i));
-  } else move($('#gcross'), false);
+    for (const [a, z] of [['cx', g.x(i)], ['cy', g.y(g.v[i])], ['fill', g.ink(g.v[i])], ['visibility', 'visible']]) gd.setAttribute(a, z);
+  } else { move($('#gcross'), false); gd?.setAttribute('visibility', 'hidden'); }
   const paid = PAID && e.target.closest?.('#paid');
   if (paid && PAID.n && !el) {
     const { t: d, W, x, n } = PAID, b = paid.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
     let i = 0;
     while (i < n - 1 && Math.abs(x(i + 1) - px) <= Math.abs(x(i) - px)) i++;
-    s = `By ${niceW(d.dates[i])}\nExpected ${usd(near(d.total[i]))}\nReady to pay ${usd(near(d.buffered[i]))}\nLikely range ${usd(near(d.low[i]))} to ${usd(near(d.high[i]))}`;
+    s = `By ${niceW(d.dates[i])}\nExpected ${usd(near(d.total[i]))}`;
     move($('#pcross'), true, x(i));
   } else move($('#pcross'), false);
   t.style.display = s ? 'block' : 'none';
