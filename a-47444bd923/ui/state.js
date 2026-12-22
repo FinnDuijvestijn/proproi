@@ -9,12 +9,12 @@ import { sizing } from '../core/sizing.js';
 import { payoutTimeline } from '../core/timeline.js';
 import { addDays, shortNames } from './format.js';
 
-export const PAGES = ['Overview', 'Daily', 'Payouts', 'Accounts', 'Results', 'Plan'];
+export const PAGES = ['Overview', 'Daily', 'Payouts', 'Accounts', 'Results', 'Plan', 'Account', 'Closed', 'Types', 'Sizing', 'Compare', 'Trade'];
 export const RANGES = ['7 days', '30 days', '90 days', 'This year', 'Custom', 'All time'];
 export const SPANS = ['1 month', '3 months', '1 year', 'Custom'];
 export const CHOICES = { per: ['All', '90 days', '30 days'], stage: ['All', 'Eval', 'Funded'] };
 
-export const S = { page: 'Overview', firm: 'All', type: 'All', per: 'All', stage: 'All', range: '30 days', ca: '', cb: '', day: null, span: '1 month', ce: '' };
+export const S = { page: 'Overview', firm: 'All', type: 'All', per: 'All', stage: 'All', range: '30 days', ca: '', cb: '', day: null, span: '1 month', ce: '', acc: '' };
 export const app = { T: null, L: null, rows: null, name: l => l, redraw() {}, askLogin() {} };
 let memo = new Map();
 const once = (key, make) => { if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
@@ -69,10 +69,10 @@ export function latestPlan() {
 export const freshValue = (id, F) => { const c = app.T.calc(id, F); return c.ticket_ev ?? c.funded_value; };
 
 // ---------------------------------------------------------------- the URL
-const KEYS = ['firm', 'type', 'per', 'stage', 'range', 'ca', 'cb', 'day', 'span', 'ce'];
+const KEYS = ['firm', 'type', 'per', 'stage', 'range', 'ca', 'cb', 'day', 'span', 'ce', 'acc'];
 const DEFAULTS = { ...S };
 export function toHash() {
-  const q = new URLSearchParams(KEYS.filter(k => S[k] && S[k] !== DEFAULTS[k] && (S.range === 'Custom' || !/^c[ab]$/.test(k)) && (S.span === 'Custom' || k !== 'ce')).map(k => [k, S[k]])).toString();
+  const q = new URLSearchParams(KEYS.filter(k => S[k] && S[k] !== DEFAULTS[k] && (S.range === 'Custom' || !/^c[ab]$/.test(k)) && (S.span === 'Custom' || k !== 'ce') && (k !== 'acc' || S.page === 'Account') && (k !== 'day' || S.page === 'Daily')).map(k => [k, S[k]])).toString();
   return `#${S.page.toLowerCase()}${q ? '?' + q : ''}`;
 }
 export function fromHash(hash) {
@@ -84,6 +84,7 @@ export function fromHash(hash) {
   for (const k of ['per', 'stage']) if (CHOICES[k].includes(v.get(k))) S[k] = v.get(k);
   if (RANGES.includes(v.get('range'))) S.range = v.get('range');
   if (SPANS.includes(v.get('span'))) S.span = v.get('span');
+  if (app.L.accounts.some(a => String(a.id) === v.get('acc'))) S.acc = v.get('acc'); else if (S.page === 'Account') S.page = 'Accounts';
   for (const k of ['ca', 'cb', 'day', 'ce']) if (date(v.get(k))) S[k] = v.get(k);
 }
-export const keepUrl = () => { if (location.hash !== toHash()) history.replaceState(null, '', toHash()); };
+export const keepUrl = () => { if (location.hash !== toHash()) history.replaceState(history.state, '', toHash()); };
