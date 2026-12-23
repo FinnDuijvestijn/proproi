@@ -1,7 +1,7 @@
 // The parts every page is built from, and the time ranges they share.
 
 import { $, actions, dot, h, help, put } from './html.js';
-import { addDays, col, pl, sg, usd } from './format.js';
+import { addDays, col, nice, pl, sg, usd } from './format.js';
 import { CHOICES, RANGES, S, app, firms, scope, today, types } from './state.js';
 import { ic } from './icons.js';
 
@@ -31,7 +31,7 @@ export const list = (rows, id = '') => h`<div class="lst" ${id ? h`id="${id}"` :
 export const seg = (options, on, act, label, id = '') => h`<div class="seg" role="group" aria-label="${label}" ${id ? h`id="${id}"` : ''}>${options.map(([k, name]) => h`<button type="button" aria-pressed="${String(k) === String(on)}" data-act="${act}" data-arg="${k}">${name}</button>`)}</div>`;
 export const foot = h`<p class="foot">Values assume random trades with no edge.</p>`;
 
-export const winBar = (done, of) => h`<span class="wins" aria-hidden="true">${Array.from({ length: of }, (_, i) => h`<i class="${i < done ? 'won' : ''}"></i>`)}</span>`;
+export const winBar = (done, of) => h`<span class="wins" aria-hidden="true">${Array.from({ length: of }, (_, i) => h`<i class="${i < done ? 'got' : ''}"></i>`)}</span>`;
 export const winsHave = a => (a.step?.kind === 'withdraw' ? a.win_days_needed : Math.min(a.win_days, a.win_days_needed));
 
 // ---------------------------------------------------------------- the two parts of open value
@@ -48,6 +48,8 @@ export function chips(kinds) {
 // ---------------------------------------------------------------- time ranges
 export const SHORT = { '7 days': '1W', '30 days': '1M', '90 days': '3M', 'This year': 'YTD', 'All time': 'All' };
 export const PAST = { '7 days': 'past week', '30 days': 'past month', '90 days': 'past 3 months', 'This year': 'this year', 'All time': 'all time', Custom: 'these dates' };
+// what a line covers: the chosen period, or from the first logged day when that came later
+export const covers = c => (c.since ? `since ${nice(c.since)}` : PAST[S.range]);
 export const rangeBar = act => h`<div class="rng" role="group" aria-label="Time range">${RANGES.filter(r => SHORT[r]).map(r => h`<button type="button" aria-label="${r}" aria-pressed="${S.range === r}" data-act="${act}" data-arg="${r}"><span>${SHORT[r]}</span></button>`)}</div>`;
 // The chosen dates as { a, b }, or { err } when they can't be used. start: the first day there is anything.
 export function span(start) {

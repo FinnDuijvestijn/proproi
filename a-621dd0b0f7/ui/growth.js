@@ -1,7 +1,7 @@
 // Expected profit over time: the line on Home and on Daily, what it is made of, and the dates it covers.
 
 import { $, actions, h, put } from './html.js';
-import { nice } from './format.js';
+import { addDays, nice } from './format.js';
 import { S, app, days, keepUrl, pastEv, scope, today } from './state.js';
 import { list, seg, span } from './parts.js';
 import { open } from './dialog.js';
@@ -11,11 +11,10 @@ try { if (localStorage.getItem('proproi-ev') === 'all') mode = 'all'; } catch { 
 export const trading = () => mode === 'trading';
 export const weekday = d => ![0, 6].includes(new Date(d).getUTCDay());
 const quiet = (p, i, l, was) => !weekday(p.date) && i < l.length - 1 && Math.abs(p.v - (l[i - 1]?.v ?? was)) < 0.5;     // a weekend in which nothing happened
-// pts: [{ date, v, level }]. It starts from the level the period began at, so the first day's own change shows too.
+// pts: [{ date, v, level }]. It starts the day before, at the level the period began at, so the first day's own change shows too.
 export function trim(pts, base, start) {
   const kept = pts.filter((p, i, l) => !quiet(p, i, l, base));
-  if (kept.length < 2) kept.unshift({ ...kept[0], v: base, level: start });
-  return kept;
+  return [{ ...kept[0], date: addDays(kept[0].date, -1), v: base, level: start }, ...kept];
 }
 
 // The change since `from` (null: since nothing), day by day and starting at 0: from trading only, or all of it.
@@ -36,7 +35,7 @@ export function growth(f, only = trading()) {
   const pts = trim(all.map((d, i) => ({ date: d.date, v: line[i + 1], level: d.actual })), 0, start), notes = [], odd = [...new Set(all.flatMap(d => d.untabled))].sort();
   if (!only && all.some(d => d.estimated) && P.logged_from) notes.push(`Before ${nice(P.logged_from)} the path is assumed from your purchase, pass and payout dates.`);
   if (!only && odd.length) notes.push(`${odd.join(' and ')} count at their cost, with no EV.`);
-  return { pts, base: 0, trading: only, notes: notes.join(' '), parts: () => evParts(all, from, first) };
+  return { pts, base: 0, trading: only, since: counts && first > s.a ? first : null, notes: notes.join(' '), parts: () => evParts(all, from, first) };
 }
 // What the whole change is made of, in whole dollars that add up. Trading counts from the first logged day; what fits
 // nowhere else (the assumed path before that day, adjustments after it) is `rest`, under `name`.

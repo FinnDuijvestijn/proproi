@@ -7,7 +7,7 @@ import { startOfDay } from '../core/changes.js';
 import { runningResults } from '../core/daily.js';
 import { luck, trades } from '../core/luck.js';
 import { ic } from './icons.js';
-import { PAST, amount, box, foot, iconButton, item, list, rangeBar, seg, title, who, wide } from './parts.js';
+import { amount, box, covers, foot, iconButton, item, list, rangeBar, seg, title, who, wide } from './parts.js';
 import { dayBars, lineChart, markBar, width } from './charts.js';
 import { allParts, datesSheet, growth, modeSeg, trading } from './growth.js';
 import { strip } from './bars.js';
@@ -133,7 +133,7 @@ function growOut() {
   const end = g.pts.at(-1), say = i => {
     const p = i === null ? end : g.pts[i], el = $('#gtot');
     el.textContent = sg(p.v); el.className = `big n34 ${trading() ? col(p.v) : ''}`;
-    $('#gsay').textContent = `${trading() ? 'from trading' : 'with buying'}, ${i === null ? PAST[S.range] : `by ${niceW(p.date)}`}`;
+    $('#gsay').textContent = `${trading() ? 'from trading' : 'with buying'}, ${i === null ? covers(g) : `by ${niceW(p.date)}`}`;
   };
   put($('#gline'), lineChart('grow', { W: width('#gline'), H: 210, dates: g.pts.map(p => p.date), lines: [{ v: g.pts.map(p => p.v), colour: !trading() ? 'ink' : end.v < 0 ? 'loss' : 'gain' }], on: say, label: `Expected profit ${trading() ? 'from trading' : 'with buying'}, ${sg(end.v)}` }));
   say(null);

@@ -5,6 +5,7 @@ import { $, actions, h, put } from './html.js';
 import { nice, pl } from './format.js';
 import { app, show, today } from './state.js';
 import { Stop, commit, toast } from './commit.js';
+import { futures } from './futures.js';
 
 let after = () => {};             // what to do once signed in
 
@@ -13,12 +14,21 @@ function page() {
   document.body.classList.add('out');
   document.title = 'Sign in · PropROI';
   $('#filters').hidden = true;
-  put($('#page'), h`<form class="signin panel" data-submit="signIn"><h1>PropROI</h1>
-    <label class="field" for="email">Email<input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-    <label class="field" for="password">Password<input id="password" type="password" autocomplete="current-password" required></label>
-    <p class="err" id="loginproblem" role="alert"></p><button class="log wide">Sign in</button></form>`);
+  put($('#page'), h`<canvas class="sky" aria-hidden="true"></canvas><form class="signin" data-submit="signIn"><h1>PropROI</h1>
+    <div class="fields"><div><div class="pair"><input id="email" type="email" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Email" aria-label="Email" required>
+    <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required></div></div></div>
+    <p class="err" id="loginproblem" role="alert"></p><button type="button" class="main" data-act="showSignIn" aria-expanded="false">Sign in</button></form>`);
+  futures($('.sky'), $('.signin'));
+  overKeyboard();
   drawTools();
 }
+
+// On a phone the keyboard covers the bottom of the screen, where the form is: keep it just above.
+function overKeyboard() {
+  const v = window.visualViewport, form = $('.signin');
+  if (form && v) form.style.setProperty('--kb', `${Math.max(0, innerHeight - v.height - v.offsetTop)}px`);
+}
+for (const k of ['resize', 'scroll']) window.visualViewport?.addEventListener(k, overKeyboard);
 
 // Shows the login page, once an open panel is closed: what is typed there stays readable until then.
 export function askLogin(then) {
@@ -62,11 +72,21 @@ const loadOps = b => [
 ];
 
 actions({
+  // the first tap shows the two fields; from then on the same button signs in
+  showSignIn(_, button, e) {
+    e.preventDefault();
+    button.type = 'submit';
+    button.removeAttribute('data-act');
+    button.setAttribute('aria-expanded', 'true');
+    button.form.classList.add('open');
+    $('#email').focus({ preventScroll: true });
+  },
   async signIn(_, form) {
     const button = $('button', form), say = $('#loginproblem');
     if (button.disabled) return;
     button.disabled = true;
     say.textContent = '';
+    button.textContent = 'Signing in';
     try {
       await login.signIn($('#email').value.trim(), $('#password').value);
       document.body.classList.remove('out');
@@ -74,7 +94,7 @@ actions({
     } catch (e) {
       say.textContent = e.message;
       $('#password').select();
-    } finally { button.disabled = false; }
+    } finally { button.disabled = false; button.textContent = 'Sign in'; }
   },
   async signOut() {
     const done = login.signOut();

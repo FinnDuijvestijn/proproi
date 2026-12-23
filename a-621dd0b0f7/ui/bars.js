@@ -17,7 +17,7 @@ export function strip(date = null) {
   const d = date ?? today(), n = logged(d), r = results().get(today());
   const left = !n.of && !date ? h`<span class="day">No accounts yet</span>`
     : date ? h`<span class="day">${n.of ? `${n.done} of ${n.of} logged` : `No accounts on ${niceW(d)}`}</span>`
-      : h`<button type="button" class="day" data-act="today" data-arg="P&L" aria-label="Open today"><span><small>P&amp;L today</small>${r ? amount(r.total) : h`<b>Not logged</b>`}</span><span><small>Logged</small><b>${n.done} of ${n.of}</b></span></button>`;
+      : h`<button type="button" class="day" data-act="today" data-arg="P&L" aria-label="Open today"><span><small>P&amp;L today${wide() ? '' : ic('right', 12, { w: 2.4 })}</small>${r ? amount(r.total) : h`<b>Not logged</b>`}</span><span><small>Logged</small><b>${n.done} of ${n.of}</b></span></button>`;
   put($('#strip'), h`${left}<button type="button" class="pill" data-act="log" data-arg="${date ?? (S.page === 'Daily' && S.day ? S.day : '')}">${ic('plus', 18, { w: 2.4 })}Log</button>`);
 }
 export function bars() {

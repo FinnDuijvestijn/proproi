@@ -4,7 +4,7 @@ import { $, actions, dot, h, help, put } from './html.js';
 import { addMonths, col, near, nice, odds, pc, pl, sg, soon, usd } from './format.js';
 import { PAGES, S, app, days, keepUrl, outcomes, payouts, results, scope, since, today, totals } from './state.js';
 import { ic } from './icons.js';
-import { PAST, amount, box, buildingText, chips, foot, iconButton, item, list, rangeBar, readyText, span, tabHead, title, who, wide } from './parts.js';
+import { amount, box, buildingText, chips, covers, foot, iconButton, item, list, rangeBar, readyText, span, tabHead, title, who, wide } from './parts.js';
 import { lineChart, width } from './charts.js';
 import { datesSheet, evMode, growth, trading, trim } from './growth.js';
 import { backupNudge } from './login.js';
@@ -31,7 +31,7 @@ function series() {
 }
 function move(c, i) {
   const p = c.pts[i ?? c.pts.length - 1], v = p.v - c.base, t = days(scope()).days.at(-1);
-  const text = i !== null ? `by ${nice(p.date)}` : `${what === 'pro' ? '' : c.trading ? 'trading, ' : 'with buying, '}${PAST[S.range]}`;
+  const text = i !== null ? `by ${nice(p.date)}` : `${what === 'pro' ? '' : c.trading ? 'trading, ' : 'with buying, '}${covers(c)}`;
   put($('#hmove'), h`<span>${amount(v)} ${text}</span>${i === null && what === 'exp' && t?.date === today() && Math.round(t.trading) ? h`<span>${amount(t.trading)} today</span>` : ''}`);
   const el = $(`#n-${what}`);
   if (!el || S.per !== 'All') return;
@@ -43,7 +43,7 @@ function chartOut() {
   const c = series(), more = $('#hmore');
   put(more, h`${what === 'pro' ? 'Dates' : trading() ? 'Trading' : 'With buying'}${ic('down', 16, { w: 2 })}`);
   if (c.none) { put($('#hmove'), ''); return put($('#hchart'), h`<p class="empty">${c.none}</p>`); }
-  put($('#hchart'), lineChart('home', { W: width('#hchart'), H: wide() ? 280 : 214, dates: c.pts.map(p => p.date), lines: [{ v: c.pts.map(p => p.v), colour: c.pts.at(-1).v < 0 ? 'loss' : 'gain' }], on: i => move(c, i), label: `${what === 'pro' ? 'Profit' : 'Expected profit'}, ${PAST[S.range]}: ${sg(c.pts.at(-1).v - c.base)}` }));
+  put($('#hchart'), lineChart('home', { W: width('#hchart'), H: wide() ? 280 : 214, dates: c.pts.map(p => p.date), lines: [{ v: c.pts.map(p => p.v), colour: c.pts.at(-1).v < 0 ? 'loss' : 'gain' }], on: i => move(c, i), label: `${what === 'pro' ? 'Profit' : 'Expected profit'}, ${covers(c)}: ${sg(c.pts.at(-1).v - c.base)}` }));
   move(c, null);
 }
 
@@ -85,7 +85,7 @@ function latest(l) {
   return l.length ? h`${title('Latest')}${list(l.slice(0, 6).map(x => item({ name: name(x), small: nice(x.date), value: h`<span class="${x.amount > 0 ? 'g' : ''}">${sg(x.amount)}</span>` })))}` : '';
 }
 
-const legend = h`<div class="key"><span><i class="dot" style="background:var(--gain)"></i>Paid out <b id="c-in"></b></span><span><i class="dot" style="background:var(--loss)"></i>Spent <b id="c-out"></b></span></div>`;
+const legend = h`<div class="key sums"><span><i class="dot" style="background:var(--gain)"></i>Paid out <b id="c-in"></b></span><span><i class="dot" style="background:var(--loss)"></i>Spent <b id="c-out"></b></span><span>Profit <b id="c-net"></b></span></div>`;
 const chart = () => h`<div class="move" id="hmove" aria-live="off"></div><div id="hchart"></div><div class="ctl">${rangeBar('homeRange')}<button type="button" class="lnk" id="hmore" data-act="homeMore"></button></div>`;
 const period = t => (S.per === 'All' ? '' : list([item({ name: 'Paid out', value: usd(t.received) }), item({ name: 'Spent', value: usd(t.spent) })]));
 
@@ -117,8 +117,12 @@ export function homeOut() {
   chartOut();
   const D = days(scope()).days, from = since().from, L = from ? D.filter(d => d.date >= from) : D, before = from ? D.filter(d => d.date < from).at(-1) : null;
   const r = L.map(d => d.received - (before?.received ?? 0)), s = L.map(d => d.spent - (before?.spent ?? 0));
-  const say = i => { $('#c-in').textContent = usd(r[i ?? r.length - 1] ?? 0); $('#c-out').textContent = usd(s[i ?? s.length - 1] ?? 0); };
-  put($('#hcash'), L.length ? lineChart('cash', { W: width('#hcash'), dates: L.map(d => d.date), lines: [{ v: r, colour: 'gain' }, { v: s, colour: 'loss' }], H: 180, sign: false, fill: false, on: say, label: `Paid out ${usd(r.at(-1))}, spent ${usd(s.at(-1))}` }) : h`<p class="empty">Nothing in this period.</p>`);
+  const say = i => {
+    const k = i ?? r.length - 1, a = r[k] ?? 0, z = s[k] ?? 0, net = $('#c-net');
+    $('#c-in').textContent = usd(a); $('#c-out').textContent = usd(z);
+    net.textContent = sg(a - z); net.className = col(a - z);
+  };
+  put($('#hcash'), L.length ? lineChart('cash', { W: width('#hcash'), dates: L.map(d => d.date), lines: [{ v: r, colour: 'gain' }, { v: s, colour: 'loss' }], H: 180, sign: false, between: true, on: say, label: `Paid out ${usd(r.at(-1))}, spent ${usd(s.at(-1))}` }) : h`<p class="empty">Nothing in this period.</p>`);
   say(null);
   // the payout dates take a moment to simulate, so the page is shown first
   const mine = ++turn;

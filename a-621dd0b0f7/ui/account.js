@@ -36,9 +36,11 @@ export function accountOut() {
   const pts = closes(L), live = isOpen(a), eval_ = a.phase === 'eval';
   const goal = live && a.step.kind === 'trade' && a.goal - a.balance > 0.5 ? { at: a.goal, name: eval_ ? 'Passes at' : a.payouts_taken ? 'Next step' : 'Cash out at' } : null;
   const say = i => {
-    const p = pts[i ?? pts.length - 1], was = pts[(i ?? pts.length - 1) - 1], d = was ? p.balance - was.balance : 0;
+    const p = pts[i ?? pts.length - 1], was = pts[(i ?? pts.length - 1) - 1], from = p.corrected ?? was;
+    // the result alone: a payout or a balance set by hand is no loss or gain
+    const d = was ? p.balance - from.balance + p.withdrawn - from.withdrawn : 0, share = was ? (Math.abs(d) / from.balance * 100).toFixed(1) : '0.0', paid = was ? p.withdrawn - from.withdrawn : 0;
     $('#abal').textContent = usd(p.balance);
-    put($('#amove'), was && Math.round(d) ? h`${amount(d)} ${p.date === today() ? 'today' : `on ${nice(p.date)}`}` : p.date === L.bought_on ? 'at the start' : nice(p.date));
+    put($('#amove'), was && Math.round(d) ? h`${amount(d)}${share === '0.0' ? '' : h` <span class="${col(d)}">(${d < 0 ? '−' : '+'}${share}%)</span>`} ${p.date === today() ? 'today' : `on ${nice(p.date)}`}` : paid >= 1 ? `${usd(paid)} payout on ${nice(p.date)}` : p.date === L.bought_on ? 'at the start' : nice(p.date));
   };
   put($('#achart'), balanceChart('account', { W: width('#achart'), pts, goal, busted: a.phase === 'busted', on: say, label: `Balance ${usd(a.balance)}, busts at ${usd(a.floor)}` }));
   say(null);

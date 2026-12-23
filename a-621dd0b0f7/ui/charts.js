@@ -74,8 +74,9 @@ document.addEventListener('keydown', e => {
 
 // ---------------------------------------------------------------- lines over time
 // lines: [{ v, colour }], one value per date in dates. on(i) follows the finger; label says it in words.
+// between: shade the space between the two lines, green where the first is higher, instead of the space under it.
 // dots: null, or [{ date, firm }] marked under the line, which is then drawn to scale in time.
-export function lineChart(id, { W, dates, lines, on, label, H = 214, sign = true, fill = true, dots = null }) {
+export function lineChart(id, { W, dates, lines, on, label, H = 214, sign = true, between = false, dots = null }) {
   const X = W - AXIS, n = Math.max(1, dates.length - 1), top = 12, base = H - (dots ? 44 : 24), all = lines.flatMap(l => l.v), t0 = Date.parse(dates[0]), t1 = Date.parse(dates.at(-1));
   let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
   if (hi - lo < 100) hi = lo + 100;
@@ -84,12 +85,14 @@ export function lineChart(id, { W, dates, lines, on, label, H = 214, sign = true
   const marks = (dots ?? []).map(q => { const k = stack[q.date] = (stack[q.date] ?? -1) + 1; return k > 1 ? '' : h`<circle cx="${f1(Math.max(4, Math.min(X - 4, when(q.date))))}" cy="${base + 9 + k * 9}" r="3.5" fill="var(--${q.firm})"/>`; });
   const pts = lines.map(l => l.v.map((v, i) => [x(i), y(v)]));
   READ.set(id, { xs: dates.map((_, i) => x(i)), ys: pts[0].map(p => p[1]), on, i: null });
+  const under = P => `${smooth(P)}L${f1(P.at(-1)[0])} ${base}L0 ${base}Z`;
+  const gap = between ? [[0, 1], [1, 0]].map(([a, b]) => h`<clipPath id="${id}-${a}"><path d="${smooth(pts[b])}L${f1(pts[b].at(-1)[0])} 0L0 0Z"/></clipPath><path d="${under(pts[a])}" clip-path="url(#${id}-${a})" fill="var(--${lines[a].colour})" opacity=".14"/>`) : '';
   const drawn = lines.map((l, k) => {
     const d = smooth(pts[k]), end = pts[k].at(-1);
-    return h`${fill && !k ? h`<path d="${d}L${f1(end[0])} ${f1(zero)}L0 ${f1(zero)}Z" fill="var(--${l.colour})" opacity=".1"/>` : ''}<path d="${d}" fill="none" stroke="var(--${l.colour})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${f1(end[0])}" cy="${f1(end[1])}" r="4.5" fill="var(--${l.colour})"/>`;
+    return h`${!between && !k ? h`<path d="${d}L${f1(end[0])} ${f1(zero)}L0 ${f1(zero)}Z" fill="var(--${l.colour})" opacity=".1"/>` : ''}<path d="${d}" fill="none" stroke="var(--${l.colour})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${f1(end[0])}" cy="${f1(end[1])}" r="4.5" fill="var(--${l.colour})"/>`;
   });
   return holder(id, H, h`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${
-    ticks(lo, hi).map(q => h`<line x1="0" x2="${X + 4}" y1="${f1(y(q))}" y2="${f1(y(q))}" stroke="var(--${q ? 'line' : 'faint'})"/><text x="${W - 10}" y="${f1(y(q) + 4)}" text-anchor="end">${short(q, sign)}</text>`)}${drawn}${marks}<text x="${edge()}" y="${H - 5}">${day(dates[0])}</text>${dates.length > 1 ? h`<text x="${X}" y="${H - 5}" text-anchor="end">${day(dates.at(-1))}</text>` : ''}</svg>`);
+    ticks(lo, hi).map(q => h`<line x1="0" x2="${X + 4}" y1="${f1(y(q))}" y2="${f1(y(q))}" stroke="var(--${q ? 'line' : 'faint'})"/><text x="${W - 10}" y="${f1(y(q) + 4)}" text-anchor="end">${short(q, sign)}</text>`)}${gap}${drawn}${marks}<text x="${edge()}" y="${H - 5}">${day(dates[0])}</text>${dates.length > 1 ? h`<text x="${X}" y="${H - 5}" text-anchor="end">${day(dates.at(-1))}</text>` : ''}</svg>`);
 }
 
 // ---------------------------------------------------------------- the last days as bars
@@ -108,12 +111,13 @@ export function dayBars(id, { W, days, picked, on, done, step, label }) {
 export function markBar(id, i) { document.querySelectorAll(`[data-chart=${id}] g`).forEach(g => g.classList.toggle('sel', Number(g.dataset.i) === i)); }
 
 // ---------------------------------------------------------------- one account's balance above the level where it busts
+// The bust level only moves at a close: it is exact on every day and drawn straight from one to the next.
 // pts: [{ date, balance, floor }]; goal: { at, name } or null.
 export function balanceChart(id, { W, pts, goal, busted, on, label }) {
   const H = 196, X = W - 84, top = 14, base = H - 22, n = Math.max(1, pts.length - 1), last = pts.at(-1);
   const all = [...pts.flatMap(p => [p.balance, p.floor]), ...(goal ? [goal.at] : [])], pad = Math.max(200, (Math.max(...all) - Math.min(...all)) * 0.09);
   const lo = Math.min(...all) - pad, hi = Math.max(...all) + pad / 3, x = i => i / n * X, y = v => base - (v - lo) / (hi - lo) * (base - top);
-  const step = pts.map((p, i) => (i ? `L${f1(x(i))} ${f1(y(pts[i - 1].floor))}L${f1(x(i))} ${f1(y(p.floor))}` : `M0 ${f1(y(p.floor))}`)).join('');
+  const step = pts.map((p, i) => `${i ? 'L' : 'M'}${f1(x(i))} ${f1(y(p.floor))}`).join('');
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${f1(x(i))} ${f1(y(p.balance))}`).join(''), yb = y(last.balance), yf = y(last.floor), gap = yf - yb;
   READ.set(id, { xs: pts.map((_, i) => x(i)), ys: pts.map(p => y(p.balance)), on, i: null });
   const side = (yy, name, v, c) => h`<text class="${c}" x="${X + 10}" y="${f1(yy - 2)}">${name}</text><text class="${c}" x="${X + 10}" y="${f1(yy + 12)}">${usd(v)}</text>`;
